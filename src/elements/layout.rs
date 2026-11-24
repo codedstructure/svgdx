@@ -156,7 +156,7 @@ impl SvgElement {
         }
     }
 
-    pub fn resolve_position(&mut self, ctx: &mut impl ContextView) -> Result<()> {
+    pub fn resolve_position(&mut self, ctx: &mut impl ContextView) -> Result<Position> {
         // Ensure relative ElRef offsets are resolved wrt this element
         ctx.set_current_element(self);
 
@@ -166,19 +166,20 @@ impl SvgElement {
         eval_size_attributes(self, ctx)?;
         resolve_size_delta(self);
 
-        let mut force_origin = false;
-        // Special-case xy with relpos, e.g. xy="#elem|h 2" and xy-loc
+        // dirspec case xy with relpos, e.g. xy="#elem|h 2" (via internal relpos attr)
         if let Some(relpos) = self.pop_attr("relpos") {
-            // xy won't have been expanded in the relpos case
             if let Some(mut pos) = self.pos_from_dirspec(&relpos, ctx)? {
                 if let Some(bb) = self.content_bbox {
                     pos.translate(-bb.x1(), -bb.y1());
                 }
-                pos.set_position_attrs(self);
+                return Ok(pos);
             } else {
                 return Err(Error::InvalidValue("dirspec".into(), relpos));
             }
-        } else if let Some(xy_loc) = self.pop_attr("xy-loc") {
+        }
+
+        let mut force_origin = false;
+        if let Some(xy_loc) = self.pop_attr("xy-loc") {
             // xy + xy_loc processing
             expand_pos_from_loc(self, &xy_loc)?;
             // This is a hack to indicate the element was positioned via xy, so
@@ -206,9 +207,7 @@ impl SvgElement {
                 }
             }
         }
-        p.set_position_attrs(self);
-
-        Ok(())
+        Ok(p)
     }
 
     pub fn get_element_loc_coord(
