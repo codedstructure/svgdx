@@ -168,14 +168,11 @@ impl SvgElement {
 
         // dirspec case xy with relpos, e.g. xy="#elem|h 2" (via internal relpos attr)
         if let Some(relpos) = self.pop_attr("relpos") {
-            if let Some(mut pos) = self.pos_from_dirspec(&relpos, ctx)? {
-                if let Some(bb) = self.content_bbox {
-                    pos.translate(-bb.x1(), -bb.y1());
-                }
-                return Ok(pos);
-            } else {
-                return Err(Error::InvalidValue("dirspec".into(), relpos));
+            let mut pos = self.pos_from_dirspec(&relpos, ctx)?;
+            if let Some(bb) = self.content_bbox {
+                pos.translate(-bb.x1(), -bb.y1());
             }
+            return Ok(pos);
         }
 
         let mut force_origin = false;
@@ -608,20 +605,10 @@ impl SvgElement {
     ///   H - horizontal to the left
     ///   v - vertical below
     ///   V - vertical above
-    pub fn pos_from_dirspec(
-        &self,
-        input: &str,
-        ctx: &impl ContextView,
-    ) -> Result<Option<Position>> {
-        if !input.contains(RELPOS_SEP) {
-            return Ok(None);
-        }
-        // element-relative position can only be applied via xy attribute
+    pub fn pos_from_dirspec(&self, input: &str, ctx: &impl ContextView) -> Result<Position> {
+        // element-relative position can only be applied via relpos attribute
         // containing RELPOS_SEP.
-        let (layout_ref, remain) = match extract_layoutref(input) {
-            Ok(parsed) => parsed,
-            Err(_) => return Ok(None),
-        };
+        let (layout_ref, remain) = extract_layoutref(input)?;
         let remain = remain.trim_start_matches(RELPOS_SEP);
         if let Some(bbox) = layout_ref.bbox(ctx)? {
             let parts = remain.find(|c: char| c.is_whitespace());
@@ -670,7 +657,7 @@ impl SvgElement {
                 pos.y_start = Some(y + dy);
                 pos.y_end = Some(y + dy + this_height);
             }
-            Ok(Some(pos))
+            Ok(pos)
         } else {
             Err(Error::MissingBBox(format!("no bbox: {input}")))
         }
