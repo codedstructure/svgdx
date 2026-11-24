@@ -589,7 +589,8 @@ impl SvgElement {
     }
 
     pub fn finalize_layout(&mut self, ctx: &mut impl ContextView) -> Result<()> {
-        let pos = self.resolve_position(ctx)?;
+        let mut pos = self.resolve_position(ctx)?;
+        pos = self.reposition_content_to_origin(&pos, ctx)?;
         pos.set_position_attrs(self);
         // rotation requires a bbox to identify center of rotation; for `<use>`
         // elements derive from context and inject via `content_bbox`. Allows

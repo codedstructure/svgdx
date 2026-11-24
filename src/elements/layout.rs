@@ -168,11 +168,7 @@ impl SvgElement {
 
         // dirspec case xy with relpos, e.g. xy="#elem|h 2" (via internal relpos attr)
         if let Some(relpos) = self.pop_attr("relpos") {
-            let mut pos = self.pos_from_dirspec(&relpos, ctx)?;
-            if let Some(bb) = self.content_bbox {
-                pos.translate(-bb.x1(), -bb.y1());
-            }
-            return Ok(pos);
+            return self.pos_from_dirspec(&relpos, ctx);
         }
 
         let mut force_origin = false;
@@ -186,25 +182,33 @@ impl SvgElement {
             force_origin = true;
         }
         eval_pos_attributes(self, ctx, force_origin)?;
+        Position::try_from(self as &SvgElement)
+    }
 
-        let mut p = Position::try_from(self as &SvgElement)?;
+    // Adjust position for content bbox of g/use elements
+    pub(super) fn reposition_content_to_origin(
+        &mut self,
+        pos: &Position,
+        ctx: &mut impl ContextView,
+    ) -> Result<Position> {
+        let mut pos = pos.clone();
         if self.name() == "g" {
             if let Some(bb) = self.content_bbox {
-                p.update_size(&Size::new(bb.width(), bb.height()));
-                p.translate(-bb.x1(), -bb.y1());
+                pos.update_size(&Size::new(bb.width(), bb.height()));
+                pos.translate(-bb.x1(), -bb.y1());
             }
         } else if self.name() == "use" {
             let el = ctx.get_target_element(self)?;
             if let Some(sz) = el.size(ctx)? {
-                p.update_size(&sz);
+                pos.update_size(&sz);
                 if let "circle" | "ellipse" = el.name() {
                     // The referenced element is defined by its center,
                     // but use elements are defined by top-left pos.
-                    p.translate(sz.width / 2., sz.height / 2.);
+                    pos.translate(sz.width / 2., sz.height / 2.);
                 }
             }
         }
-        Ok(p)
+        Ok(pos)
     }
 
     pub fn get_element_loc_coord(
