@@ -679,11 +679,14 @@ impl SvgElement {
             .pop_attr("rotate-loc")
             .unwrap_or("c".to_string())
             .parse()?;
-        if angle.is_none() {
+        let Some(angle) = angle else {
             return Ok(());
-        }
-        let angle = angle.unwrap();
-        if let Some((cx, cy)) = self.bbox()?.map(|bb| bb.locspec(rot_loc)) {
+        };
+
+        // bbox() handles existing transform attrs, but not the rotate/rotate-loc
+        // attributes that we've just popped.
+        let unrotated_bbox = self.bbox()?;
+        if let Some((cx, cy)) = unrotated_bbox.map(|bb| bb.locspec(rot_loc)) {
             let mut rot_xfrm = TransformAttr::new();
             rot_xfrm.rotate_around(angle, cx, cy);
             if let Some(xfrm) = self.pop_attr("transform") {

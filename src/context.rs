@@ -169,6 +169,14 @@ impl ElementMap for TransformerContext {
                     translate_y.map(parse_float).unwrap_or(Ok(0.))?,
                 ));
             }
+            // apply any `transform` attr transformations from the use/reuse itself to the bbox
+            // TODO: applying transform happens here for use/reuse, below in this function
+            // for the surrounding elements, and elsewhere in svgdx; should all be done
+            // in one place.
+            if let (Some(transform), Some(bbox)) = (el.get_attr("transform"), &mut el_bbox) {
+                let transform: TransformAttr = transform.parse()?;
+                el_bbox = Some(transform.apply(bbox)?);
+            }
         }
 
         // TODO: this logic is duplicated in `impl EventGen for SvgElement` so
