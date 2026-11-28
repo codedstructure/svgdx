@@ -90,8 +90,8 @@ pub fn tagify_events(events: InputList) -> Result<Vec<Tag>> {
                     // Note when called recursively on a subset of events, alt_idx
                     // won't be the same as next_idx, so we need to scan rather than
                     // just setting ev_idx = alt_idx + 1.
-                    for next_idx in ev_idx..events.len() {
-                        if events.events[next_idx].meta.index == alt_idx {
+                    for (next_idx, ev) in events.events.iter().enumerate().skip(ev_idx) {
+                        if ev.meta.index == alt_idx {
                             ev_idx = next_idx + 1; // skip the End event itself
                             break;
                         }
