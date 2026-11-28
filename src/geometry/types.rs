@@ -40,7 +40,6 @@ impl Default for Length {
 }
 
 impl Length {
-    #[allow(dead_code)]
     pub const fn ratio(&self) -> Option<f32> {
         match self {
             Self::Ratio(result) => Some(*result),

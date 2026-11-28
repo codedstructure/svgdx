@@ -303,14 +303,6 @@ impl SvgElement {
         self.attrs = attrs;
     }
 
-    #[allow(dead_code)]
-    #[must_use]
-    fn with_attr(&self, key: &str, value: &str) -> Self {
-        let mut element = self.clone();
-        element.set_attr(key, value);
-        element
-    }
-
     #[must_use]
     pub fn without_attr(&self, key: &str) -> Self {
         let attrs: Vec<(String, String)> = self
@@ -450,7 +442,7 @@ impl SvgElement {
     /// Process a given `SvgElement` into a list of `SvgEvent`s
     // TODO: would be nice to make this infallible and have any potential errors handled earlier.
     pub fn element_events(&self, ctx: &mut TransformerContext) -> Result<OutputList> {
-        let mut events = OutputList::new(); //vec![];
+        let mut events = OutputList::new();
 
         if ctx.config.debug {
             // Prefix replaced element(s) with a representation of the original element
@@ -598,7 +590,6 @@ impl SvgElement {
     }
 
     fn transmute(&mut self, ctx: &mut TransformerContext) -> Result<()> {
-        // let mut el = self;
         if self.name() == "path"
             && let Some(d) = self.get_attr("d")
         {

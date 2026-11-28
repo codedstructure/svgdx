@@ -338,12 +338,6 @@ impl SvgElement {
         match self.name() {
             "use" | "reuse" => {
                 let target_el = ctx.get_target_element(self)?;
-                // Take a _copy_ of the target element and evaluate attributes
-                // (should really only evaluate those which contribute to size...)
-                // This allows 'reuse' attributes which appear as vars within the
-                // target's context to determine size.
-                // let mut target_el = target_el.clone();
-                // target_el.eval_attributes(ctx)?;
                 if let Some(sz) = target_el.size(ctx)? {
                     width = Some(sz.width);
                     height = Some(sz.height);
@@ -832,10 +826,6 @@ fn pos_attr_helper(
             loc = parse_elref_suffix(loc_str)?.ok_or_else(|| {
                 Error::Parse(format!("could not parse '{loc_str}' in this context"))
             })?;
-        } else if !loc_str.is_empty() {
-            return Err(Error::Parse(format!(
-                "could not parse '{loc_str}' in this context",
-            )));
         }
         let (x, y) = ref_layout.loc_coord(ctx, loc)?;
         use ScalarSpec::*;

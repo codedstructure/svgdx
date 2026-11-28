@@ -425,8 +425,8 @@ impl StyleProvider for DashStyles {
         }
     }
 
-    fn on_match(&mut self, _rule: &Rule, _selected: &Selected) -> bool {
-        if let Some(class) = _selected.as_class()
+    fn on_match(&mut self, _rule: &Rule, selected: &Selected) -> bool {
+        if let Some(class) = selected.as_class()
             && (class == "d-flow" || class.starts_with("d-flow-"))
         {
             self.need_flow = true;

@@ -22,15 +22,8 @@ impl EventGen for Container<'_> {
         }
         let mut new_el = self.0.clone();
 
-        let mut text_bbox = None;
         if is_graphics_element(&new_el) {
             new_el.finalize_layout(context)?;
-            if new_el.name() == "text" {
-                // As with text-only content, a text element with child elements
-                // (e.g. tspans) contributes its anchor point to the bbox.
-                context.update_element(&new_el);
-                text_bbox = context.get_element_bbox(&new_el)?;
-            }
         }
 
         if context.config.add_metadata {
@@ -52,6 +45,10 @@ impl EventGen for Container<'_> {
         if self.0.name() == "defs" {
             context.clear_bbox();
         } else if self.0.name() == "text" {
+            // As with text-only content, a text element with child elements
+            // (e.g. tspans) contributes its anchor point to the bbox.
+            context.update_element(&new_el);
+            let text_bbox = context.get_element_bbox(&new_el)?;
             context.extend_bbox(text_bbox);
         } else if is_container_element(&new_el) {
             new_el.content_bbox = context.current_bbox();

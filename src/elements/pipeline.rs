@@ -161,8 +161,11 @@ fn auto_id_from_text(text: &str) -> Option<String> {
     let mut auto_id = String::with_capacity(text.len());
     auto_id.push_str(&words.next()?.to_lowercase());
     for word in words {
-        auto_id.push_str(&word[..1].to_uppercase());
-        auto_id.push_str(&word[1..].to_lowercase());
+        let mut chars = word.chars();
+        if let Some(first) = chars.next() {
+            auto_id.extend(first.to_uppercase());
+            auto_id.push_str(chars.as_str());
+        }
     }
     Some(auto_id)
 }
