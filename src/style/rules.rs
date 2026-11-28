@@ -475,27 +475,23 @@ impl StyleProvider for ShadowStyles {
     fn group_defs(&self) -> Vec<String> {
         let mut defs = Vec::new();
         if self.need_softshadow {
-            defs.push(
-                r#"<filter id="d-softshadow" x="-50%" y="-50%" width="200%" height="200%">
-  <feGaussianBlur in="SourceAlpha" stdDeviation="0.7"/>
-  <feOffset dx="1" dy="1"/>
-  <feComposite in2="SourceGraphic" operator="arithmetic" k1="0" k2="0.4" k3="1" k4="0"/>
-</filter>"#
-                    .to_string(),
-            );
+            defs.push(shadow_filter("d-softshadow", "0.7", "0.4"));
         }
         if self.need_hardshadow {
-            defs.push(
-                r#"<filter id="d-hardshadow" x="-50%" y="-50%" width="200%" height="200%">
-  <feGaussianBlur in="SourceAlpha" stdDeviation="0.2"/>
-  <feOffset dx="1" dy="1"/>
-  <feComposite in2="SourceGraphic" operator="arithmetic" k1="0" k2="0.6" k3="1" k4="0"/>
-</filter>"#
-                    .to_string(),
-            );
+            defs.push(shadow_filter("d-hardshadow", "0.2", "0.6"));
         }
         defs
     }
+}
+
+fn shadow_filter(id: &str, std_deviation: &str, k2: &str) -> String {
+    format!(
+        r#"<filter id="{id}" x="-50%" y="-50%" width="200%" height="200%">
+  <feGaussianBlur in="SourceAlpha" stdDeviation="{std_deviation}"/>
+  <feOffset dx="1" dy="1"/>
+  <feComposite in2="SourceGraphic" operator="arithmetic" k1="0" k2="{k2}" k3="1" k4="0"/>
+</filter>"#
+    )
 }
 
 pub(super) struct PatternStyles {

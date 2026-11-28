@@ -173,6 +173,19 @@ impl Stylable for SvgElement {
     }
 }
 
+/// Push Start, Text and End events for an element with text content
+fn push_text_events(events: &mut OutputList, elem: &SvgElement, end_tag: &str) -> Result<()> {
+    let Some(value) = &elem.text_content else {
+        return Err(Error::InternalLogic(
+            "text element should have content".to_owned(),
+        ));
+    };
+    events.push(EventKind::Start(elem.clone().into()));
+    events.push(EventKind::Text(value.clone()));
+    events.push(EventKind::End(end_tag.to_string()));
+    Ok(())
+}
+
 impl SvgElement {
     pub fn new(name: &str, attrs: &[(String, String)]) -> Self {
         let mut attr_map = AttrMap::new();
@@ -217,16 +230,13 @@ impl SvgElement {
         &self.name
     }
 
-    pub fn add_class(&mut self, class: &str) -> Self {
+    pub fn add_class(&mut self, class: &str) {
         self.classes.insert(class.to_string());
-        self.clone()
     }
 
     pub fn add_classes(&mut self, classes: &ClassList) {
         for class in classes {
-            // update classes directly rather than use add_class which
-            // performs a clone() operation.
-            self.classes.insert(class.to_string());
+            self.add_class(class);
         }
     }
 
@@ -236,7 +246,7 @@ impl SvgElement {
         }
     }
 
-    pub fn set_classes(&mut self, classes: &Vec<String>) {
+    pub fn set_classes(&mut self, classes: &[String]) {
         self.classes.clear();
         for class in classes {
             self.add_class(class);
@@ -489,17 +499,7 @@ impl SvgElement {
             }
             match text_elements.as_slice() {
                 [] => {}
-                [elem] => {
-                    events.push(EventKind::Start(elem.clone().into()));
-                    if let Some(value) = &elem.text_content {
-                        events.push(EventKind::Text(value.clone()));
-                    } else {
-                        return Err(Error::InternalLogic(
-                            "text element should have content".to_owned(),
-                        ));
-                    }
-                    events.push(EventKind::End("text".to_string()));
-                }
+                [elem] => push_text_events(&mut events, elem, "text")?,
                 _ => {
                     // Multiple text spans
                     let text_elem = &text_elements[0];
@@ -509,15 +509,7 @@ impl SvgElement {
                         // Note: we can't insert a Spacing::LineBreak here as whitespace
                         // following a tspan is compressed to a single space and causes
                         // misalignment - see https://stackoverflow.com/q/41364908
-                        events.push(EventKind::Start(elem.clone().into()));
-                        if let Some(value) = &elem.text_content {
-                            events.push(EventKind::Text(value.clone()));
-                        } else {
-                            return Err(Error::InternalLogic(
-                                "text element should have content".to_owned(),
-                            ));
-                        }
-                        events.push(EventKind::End("tspan".to_string()));
+                        push_text_events(&mut events, elem, "tspan")?;
                     }
                     events.push(Spacing::LineBreak);
                     events.push(EventKind::End("text".to_string()));

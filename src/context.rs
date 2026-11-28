@@ -306,9 +306,8 @@ impl TransformerContext {
     pub fn get_original_element(&self, elref: &ElRef) -> Option<&SvgElement> {
         match elref {
             ElRef::Id(id) => self.original_map.get(id),
-            ElRef::LibraryId(..) => self.get_element(elref),
-            ElRef::Prev(num) => self.get_element_offset(-(num.get() as isize)),
-            ElRef::Next(num) => self.get_element_offset(num.get() as isize),
+            // Library and relative references are the same as for `get_element`
+            _ => self.get_element(elref),
         }
     }
 

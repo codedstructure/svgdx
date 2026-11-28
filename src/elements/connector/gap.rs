@@ -1,5 +1,5 @@
 use crate::errors::{Error, Result};
-use crate::geometry::{Length, strp_length};
+use crate::geometry::{Length, point_distance, strp_length};
 use crate::types::attr_split_cycle;
 
 const GAP_EPSILON: f32 = 1e-6;
@@ -53,7 +53,7 @@ impl GapSpec {
 fn polyline_length(points: &PointList) -> f32 {
     points
         .windows(2)
-        .map(|pair| (pair[1].0 - pair[0].0).hypot(pair[1].1 - pair[0].1))
+        .map(|pair| point_distance(pair[0], pair[1]))
         .sum()
 }
 
@@ -80,7 +80,7 @@ fn point_at_distance(points: &PointList, distance: f32) -> (f32, f32) {
     for pair in points.windows(2) {
         let (sx, sy) = pair[0];
         let (ex, ey) = pair[1];
-        let seg_len = (ex - sx).hypot(ey - sy);
+        let seg_len = point_distance((sx, sy), (ex, ey));
         if seg_len <= GAP_EPSILON {
             continue;
         }
@@ -137,7 +137,7 @@ pub(super) fn points_with_gap(points: &PointList, gap: &GapSpec) -> Vec<(f32, f3
 
     let mut cumulative = 0.0;
     for pair in points.windows(2) {
-        let segment_len = (pair[1].0 - pair[0].0).hypot(pair[1].1 - pair[0].1);
+        let segment_len = point_distance(pair[0], pair[1]);
         cumulative += segment_len;
         if cumulative > start_dist + GAP_EPSILON && cumulative < end_dist - GAP_EPSILON {
             push_distinct(&mut trimmed, pair[1]);

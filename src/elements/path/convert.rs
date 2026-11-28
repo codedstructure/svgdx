@@ -1,5 +1,6 @@
 use super::SvgElement;
 use crate::errors::{Error, Result};
+use crate::geometry::point_distance;
 use crate::types::{attr_split, fstr, parse_float};
 
 pub fn points_to_path(element: &SvgElement) -> Result<SvgElement> {
@@ -70,8 +71,8 @@ fn points_to_path_render(points: &[(f32, f32)], polygon: bool, max_radius: f32) 
         //           v current point considering
         // x---------x------x
         //  <--d1---> <-d2->
-        let mut d1 = (points[i].0 - points[i - 1].0).hypot(points[i].1 - points[i - 1].1);
-        let mut d2 = (points[i + 1].0 - points[i].0).hypot(points[i + 1].1 - points[i].1);
+        let mut d1 = point_distance(points[i - 1], points[i]);
+        let mut d2 = point_distance(points[i], points[i + 1]);
 
         // if it is not a polygon then end points have no radius so dont need to share
         // so dont half
@@ -96,10 +97,9 @@ fn points_to_path_render(points: &[(f32, f32)], polygon: bool, max_radius: f32) 
         //  <-----d1----> <--d2-> <---d3--->
 
         // d1 d2 and d3 are all halved instantly as this is a polygon so nothing special about any point
-        let d1 =
-            (points[last].0 - points[last - 1].0).hypot(points[last].1 - points[last - 1].1) / 2.0;
-        let d2 = (points[0].0 - points[last].0).hypot(points[0].1 - points[last].1) / 2.0;
-        let d3 = (points[1].0 - points[0].0).hypot(points[1].1 - points[0].1) / 2.0;
+        let d1 = point_distance(points[last - 1], points[last]) / 2.0;
+        let d2 = point_distance(points[last], points[0]) / 2.0;
+        let d3 = point_distance(points[0], points[1]) / 2.0;
         let radius = d1.min(d2).min(max_radius);
         radii.push(radius);
         let radius = d2.min(d3).min(max_radius);

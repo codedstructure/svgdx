@@ -93,30 +93,23 @@ fn get_text_position(
     } else {
         matches!(text_ref_element.name(), "line" | "point" | "text")
     };
+    // Anchor class for text anchored at `side`, flipped to the opposite side
+    // (`other`) when text is outside the element.
+    let side_class = |side: &str, other: &str| {
+        let side = if outside { other } else { side };
+        let suffix = if vertical { "-vertical" } else { "" };
+        format!("d-text-{side}{suffix}")
+    };
+    // Offset direction: pull 'inside' for inside text, push away for outside.
+    let inward = if outside { -text_offset } else { text_offset };
     match text_anchor {
         ElementLoc::LocSpec(ls) if ls.is_top() => {
-            text_classes.push(
-                match (outside, vertical) {
-                    (false, false) => "d-text-top",
-                    (true, false) => "d-text-bottom",
-                    (false, true) => "d-text-top-vertical",
-                    (true, true) => "d-text-bottom-vertical",
-                }
-                .to_owned(),
-            );
-            t_dy += if outside { -text_offset } else { text_offset };
+            text_classes.push(side_class("top", "bottom"));
+            t_dy += inward;
         }
         ElementLoc::LocSpec(ls) if ls.is_bottom() => {
-            text_classes.push(
-                match (outside, vertical) {
-                    (false, false) => "d-text-bottom",
-                    (true, false) => "d-text-top",
-                    (false, true) => "d-text-bottom-vertical",
-                    (true, true) => "d-text-top-vertical",
-                }
-                .to_owned(),
-            );
-            t_dy += if outside { text_offset } else { -text_offset };
+            text_classes.push(side_class("bottom", "top"));
+            t_dy -= inward;
         }
         _ => (),
     }
@@ -124,28 +117,12 @@ fn get_text_position(
     // merged into the match above.
     match text_anchor {
         ElementLoc::LocSpec(ls) if ls.is_left() => {
-            text_classes.push(
-                match (outside, vertical) {
-                    (false, false) => "d-text-left",
-                    (true, false) => "d-text-right",
-                    (false, true) => "d-text-left-vertical",
-                    (true, true) => "d-text-right-vertical",
-                }
-                .to_owned(),
-            );
-            t_dx += if outside { -text_offset } else { text_offset };
+            text_classes.push(side_class("left", "right"));
+            t_dx += inward;
         }
         ElementLoc::LocSpec(ls) if ls.is_right() => {
-            text_classes.push(
-                match (outside, vertical) {
-                    (false, false) => "d-text-right",
-                    (true, false) => "d-text-left",
-                    (false, true) => "d-text-right-vertical",
-                    (true, true) => "d-text-left-vertical",
-                }
-                .to_owned(),
-            );
-            t_dx += if outside { text_offset } else { -text_offset };
+            text_classes.push(side_class("right", "left"));
+            t_dx -= inward;
         }
         _ => (),
     }
@@ -185,14 +162,7 @@ pub fn process_text_attr(
         (None, Some(md)) => get_md_value(&md),
         (Some(t), Some(md)) if md.is_empty() => get_md_value(&t),
         (Some(t), None) if orig_elem.has_class("d-markdown") => get_md_value(&t),
-        (Some(t), None) => {
-            vec![MdSpan {
-                code: false,
-                bold: false,
-                italic: false,
-                text: get_text_value(&t),
-            }]
-        }
+        (Some(t), None) => vec![MdSpan::plain(get_text_value(&t))],
         (Some(_), Some(_)) => {
             return Err(Error::InvalidAttr(
                 "'md' attribute must be empty if text content or 'text' attribute present".into(),
@@ -228,21 +198,11 @@ pub fn process_text_attr(
             lines
                 .last_mut()
                 .expect("added item not removed")
-                .push(MdSpan {
-                    code: span.code,
-                    bold: span.bold,
-                    italic: span.italic,
-                    text: first.to_string(),
-                });
+                .push(span.with_text(first));
         }
 
         for s in segments {
-            lines.push(vec![MdSpan {
-                code: span.code,
-                bold: span.bold,
-                italic: span.italic,
-                text: s.to_string(),
-            }]);
+            lines.push(vec![span.with_text(s)]);
         }
 
         if let Some(last_char) = span.text.chars().last()
@@ -262,12 +222,7 @@ pub fn process_text_attr(
     // fill empty lines with empty strings
     for l in &mut lines {
         if l.is_empty() {
-            l.push(MdSpan {
-                code: false,
-                bold: false,
-                italic: false,
-                text: String::new(),
-            });
+            l.push(MdSpan::plain(""));
         }
     }
     let line_count = lines.len();

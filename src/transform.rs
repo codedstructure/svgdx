@@ -354,45 +354,6 @@ impl Transformer {
         registry.get_state()
     }
 
-    // applies canonical spacing to fragments from library or style sources
-    fn reformat_fragment_events(input: InputList) -> OutputList {
-        let mut output = OutputList::new();
-        let mut el_name_stack: Vec<String> = Vec::new();
-        let mut pending_spacing = Spacing::default();
-
-        for input_ev in input {
-            let parent_name = el_name_stack.last().map(String::as_str);
-            match input_ev.event {
-                // style/text/tspan spacing preserved as-is, else merge into pending_spacing
-                EventKind::Text(content) | EventKind::CData(content)
-                    if !matches!(parent_name, Some("style" | "text" | "tspan"))
-                        && let Some(spacing) = Spacing::from_text(&content) =>
-                {
-                    pending_spacing.merge(spacing);
-                }
-                event => {
-                    output.push(pending_spacing.take());
-
-                    match &event {
-                        EventKind::Start(el) => el_name_stack.push(el.name().to_owned()),
-                        EventKind::End(_) => {
-                            el_name_stack.pop();
-                        }
-                        _ => {}
-                    }
-
-                    output.extend([crate::document::InputEvent {
-                        event,
-                        meta: input_ev.meta,
-                    }]);
-                }
-            }
-        }
-
-        output.push(pending_spacing);
-        output
-    }
-
     fn autostyle_defs_events(&self, auto_defs: Vec<String>) -> Result<OutputList> {
         if !auto_defs.is_empty() {
             let mut defs_events = OutputList::new();
@@ -407,7 +368,7 @@ impl Transformer {
             for def in auto_defs {
                 defs_events.push(Spacing::LineBreak);
                 let eee = InputList::from_str(&def)?;
-                defs_events.extend(Self::reformat_fragment_events(eee));
+                defs_events.extend(eee.reformat());
             }
             defs_events.push(Spacing::LineBreak);
             defs_events.push(EventKind::End("defs".to_owned()));
@@ -423,7 +384,7 @@ impl Transformer {
         for library in self.context.libraries() {
             for defs in library.output_fragments() {
                 defs_events.push(Spacing::LineBreak);
-                defs_events.extend(Self::reformat_fragment_events(defs));
+                defs_events.extend(defs.reformat());
             }
         }
 

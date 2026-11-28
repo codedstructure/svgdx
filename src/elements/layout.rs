@@ -414,9 +414,9 @@ impl SvgElement {
             if self.name() == "g" {
                 // for group elements, *any* positional attributes imply positioning
                 // hasn't yet been resolved.
-                for key in ["x", "y", "cx", "cy", "x1", "y1", "x2", "y2"] {
+                for key in POS_ATTRS {
                     if self.has_attr(key) {
-                        return Err(Error::MissingBBox(key.to_owned()));
+                        return Err(Error::MissingBBox(key.to_string()));
                     }
                 }
             }
@@ -881,32 +881,29 @@ fn eval_pos_attributes(
     Ok(())
 }
 
+/// Position attributes for all element types
+const POS_ATTRS: &[&str] = &["x", "y", "cx", "cy", "x1", "y1", "x2", "y2"];
+
 fn is_pos_attr(name: &str) -> bool {
-    // Position attributes are identical for all element types
-    matches!(name, "x" | "y" | "x1" | "y1" | "x2" | "y2" | "cx" | "cy")
+    POS_ATTRS.contains(&name)
+}
+
+/// Split a compound attribute (e.g. `wh`) into two component attributes
+/// (e.g. `width` and `height`), if present.
+fn expand_pair(el: &mut SvgElement, compound: &str, first: &str, second: &str) {
+    if let Some(value) = el.pop_attr(compound) {
+        let (a, b) = split_compound_attr(&value);
+        el.set_default_attr(first, &a);
+        el.set_default_attr(second, &b);
+    }
 }
 
 fn expand_compound_size(el: &mut SvgElement) {
-    if let Some(wh) = el.pop_attr("wh") {
-        // Split value into width and height
-        let (w, h) = split_compound_attr(&wh);
-        el.set_default_attr("width", &w);
-        el.set_default_attr("height", &h);
+    expand_pair(el, "wh", "width", "height");
+    if el.name() == "ellipse" {
+        expand_pair(el, "rxy", "rx", "ry");
     }
-    if el.name() == "ellipse"
-        && let Some(rxy) = el.pop_attr("rxy")
-    {
-        // Split value into rx and ry
-        let (rx, ry) = split_compound_attr(&rxy);
-        el.set_default_attr("rx", &rx);
-        el.set_default_attr("ry", &ry);
-    }
-    if let Some(dwh) = el.pop_attr("dwh") {
-        // Split value into dw and dh
-        let (dw, dh) = split_compound_attr(&dwh);
-        el.set_default_attr("dw", &dw);
-        el.set_default_attr("dh", &dh);
-    }
+    expand_pair(el, "dwh", "dw", "dh");
 }
 
 /// switch from x+y to another set of position attributes based on xy-loc
@@ -945,38 +942,13 @@ fn expand_pos_from_loc(el: &mut SvgElement, xy_loc: &str) -> Result<()> {
 // xy="#o 2" -> x="#o 2", y="#o 2"
 // xy="#o 2 4" -> x="#o 2", y="#o 4"
 fn expand_compound_pos(el: &mut SvgElement) {
-    // assumes any dirspec has already been extracted from xy attr
-    if let Some(xy) = el.pop_attr("xy") {
-        let (x, y) = split_compound_attr(&xy);
-        el.set_default_attr("x", &x);
-        el.set_default_attr("y", &y);
-    }
-    if let Some(cxy) = el.pop_attr("cxy") {
-        let (cx, cy) = split_compound_attr(&cxy);
-        el.set_default_attr("cx", &cx);
-        el.set_default_attr("cy", &cy);
-    }
-    if let Some(xy1) = el.pop_attr("xy1") {
-        let (x1, y1) = split_compound_attr(&xy1);
-        el.set_default_attr("x1", &x1);
-        el.set_default_attr("y1", &y1);
-    }
-    if let Some(xy2) = el.pop_attr("xy2") {
-        let (x2, y2) = split_compound_attr(&xy2);
-        el.set_default_attr("x2", &x2);
-        el.set_default_attr("y2", &y2);
-    }
-    if let Some(dxy) = el.pop_attr("dxy") {
-        let (dx, dy) = split_compound_attr(&dxy);
-        el.set_default_attr("dx", &dx);
-        el.set_default_attr("dy", &dy);
-    }
-    if let Some(fxy) = el.pop_attr("fxy") {
-        // radialGradient focal point
-        let (fx, fy) = split_compound_attr(&fxy);
-        el.set_default_attr("fx", &fx);
-        el.set_default_attr("fy", &fy);
-    }
+    expand_pair(el, "xy", "x", "y"); // assumes any dirspec already extracted
+    expand_pair(el, "cxy", "cx", "cy");
+    expand_pair(el, "xy1", "x1", "y1");
+    expand_pair(el, "xy2", "x2", "y2");
+    expand_pair(el, "dxy", "dx", "dy");
+    // radialGradient focal point
+    expand_pair(el, "fxy", "fx", "fy");
 }
 
 #[cfg(test)]

@@ -6,19 +6,33 @@ pub struct MdSpan {
     pub text: String,
 }
 
+impl MdSpan {
+    /// Unstyled span
+    pub fn plain(text: impl Into<String>) -> Self {
+        Self {
+            code: false,
+            bold: false,
+            italic: false,
+            text: text.into(),
+        }
+    }
+
+    /// New span with the same styling as `self`, but different text
+    pub fn with_text(&self, text: impl Into<String>) -> Self {
+        Self {
+            code: self.code,
+            bold: self.bold,
+            italic: self.italic,
+            text: text.into(),
+        }
+    }
+}
+
 pub fn get_md_value(text_value: &str) -> Vec<MdSpan> {
     // parse into spans and data about style
     let (spans, span_data) = md_parse(text_value);
 
-    let mut md_spans: Vec<MdSpan> = spans
-        .iter()
-        .map(|s| MdSpan {
-            code: false,
-            bold: false,
-            italic: false,
-            text: s.to_string(),
-        })
-        .collect();
+    let mut md_spans: Vec<MdSpan> = spans.iter().map(MdSpan::plain).collect();
 
     for s in span_data {
         let class = s.code_bold_italic;
@@ -40,12 +54,7 @@ pub fn get_md_value(text_value: &str) -> Vec<MdSpan> {
     for span in md_span_iter {
         let last = result.last().expect("inside loop => at least 1 span");
         if last.bold != span.bold || last.code != span.code || last.italic != span.italic {
-            result.push(MdSpan {
-                code: span.code,
-                bold: span.bold,
-                italic: span.italic,
-                text: String::new(),
-            });
+            result.push(span.with_text(String::new()));
         }
         result
             .last_mut()

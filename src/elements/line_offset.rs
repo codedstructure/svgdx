@@ -1,14 +1,18 @@
 use super::{SvgElement, path::get_point_along_path};
 use crate::errors::{Error, Result};
-use crate::geometry::Length;
+use crate::geometry::{Length, point_distance};
 use crate::types::{attr_split, parse_float};
 
+/// Split a `Length` into (is_ratio, value)
+fn length_parts(length: Length) -> (bool, f32) {
+    match length.ratio() {
+        Some(ratio) => (true, ratio),
+        None => (false, length.absolute().unwrap_or_default()),
+    }
+}
+
 fn get_point_along_line(el: &SvgElement, length: Length) -> Result<(f32, f32)> {
-    let (is_percent, dist) = match length {
-        Length::Absolute(abs) => (false, abs),
-        Length::Ratio(ratio) => (true, ratio),
-        Length::Rational(numer, denom) => (true, numer as f32 / denom.get() as f32),
-    };
+    let (is_percent, dist) = length_parts(length);
 
     if let (Some(x1), Some(y1), Some(x2), Some(y2)) = (
         el.get_attr("x1"),
@@ -27,7 +31,7 @@ fn get_point_along_line(el: &SvgElement, length: Length) -> Result<(f32, f32)> {
         let ratio = if is_percent {
             dist
         } else {
-            let len = (x1 - x2).hypot(y1 - y2);
+            let len = point_distance((x1, y1), (x2, y2));
             dist / len
         };
         return Ok((x1 + ratio * (x2 - x1), y1 + ratio * (y2 - y1)));
@@ -39,11 +43,7 @@ fn get_point_along_line(el: &SvgElement, length: Length) -> Result<(f32, f32)> {
 }
 
 fn get_point_along_polyline(el: &SvgElement, length: Length) -> Result<(f32, f32)> {
-    let (is_percent, dist) = match length {
-        Length::Absolute(abs) => (false, abs),
-        Length::Ratio(ratio) => (true, ratio),
-        Length::Rational(numer, denom) => (true, numer as f32 / denom.get() as f32),
-    };
+    let (is_percent, dist) = length_parts(length);
 
     if let Some(points) = el.get_attr("points") {
         let mut lastx = 0.0;
@@ -57,7 +57,7 @@ fn get_point_along_polyline(el: &SvgElement, length: Length) -> Result<(f32, f32
             let y: f32 = parse_float(y)?;
 
             if !first_point {
-                let len = (lastx - x).hypot(lasty - y);
+                let len = point_distance((lastx, lasty), (x, y));
                 if !is_percent && cumulative_dist + len > dist {
                     let ratio = (dist - cumulative_dist) / len;
                     return Ok((

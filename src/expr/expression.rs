@@ -1047,16 +1047,22 @@ pub fn eval_attr(value: &str, context: &impl ContextView) -> Result<String> {
     Ok(value)
 }
 
+/// Strip optional surrounding `{{...}}` from a value which is always an expression
+fn strip_expr_braces(value: &str) -> Result<&str> {
+    if let Some(inner) = value.strip_prefix(EXPR_START) {
+        inner
+            .strip_suffix(EXPR_END)
+            .ok_or_else(|| Error::Parse(format!("expected closing '{EXPR_END}': '{value}'")))
+    } else {
+        Ok(value)
+    }
+}
+
 /// Evaluate a condition expression, returning true iff the result is non-zero
 pub fn eval_condition(value: &str, context: &impl ContextView) -> Result<bool> {
     // Conditions don't need surrounding by {{...}} since they always evaluate to
     // a single numeric expression, but allow for consistency with other attr values.
-    let mut value = value;
-    if let Some(inner) = value.strip_prefix(EXPR_START) {
-        value = inner
-            .strip_suffix(EXPR_END)
-            .ok_or_else(|| Error::Parse(format!("expected closing '{EXPR_END}': '{value}'")))?;
-    }
+    let value = strip_expr_braces(value)?;
     eval_str(value, context)?
         .parse::<f32>()
         .map(|v| v != 0.)
@@ -1066,12 +1072,7 @@ pub fn eval_condition(value: &str, context: &impl ContextView) -> Result<bool> {
 pub fn eval_list(value: &str, context: &impl ContextView) -> Result<Vec<String>> {
     // Lists don't need surrounding by {{...}} since they always evaluate to
     // a list of Strings, but allow for consistency with other attr values.
-    let mut value = value;
-    if let Some(inner) = value.strip_prefix(EXPR_START) {
-        value = inner
-            .strip_suffix(EXPR_END)
-            .ok_or_else(|| Error::Parse(format!("expected closing '{EXPR_END}': '{value}'")))?;
-    }
+    let value = strip_expr_braces(value)?;
     let tokens = tokenize(value)?;
     Ok(evaluate(tokens, context)?.to_string_vec())
 }

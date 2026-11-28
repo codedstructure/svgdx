@@ -26,6 +26,11 @@ impl Size {
     }
 }
 
+/// Euclidean distance between two points
+pub fn point_distance(a: (f32, f32), b: (f32, f32)) -> f32 {
+    (b.0 - a.0).hypot(b.1 - a.1)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 pub enum Length {
     Absolute(f32),
@@ -39,11 +44,15 @@ impl Default for Length {
     }
 }
 
+const fn rational_value(numer: i32, denom: NonZeroU32) -> f32 {
+    numer as f32 / denom.get() as f32
+}
+
 impl Length {
     pub const fn ratio(&self) -> Option<f32> {
         match self {
             Self::Ratio(result) => Some(*result),
-            Self::Rational(numer, denom) => Some(*numer as f32 / denom.get() as f32),
+            Self::Rational(numer, denom) => Some(rational_value(*numer, *denom)),
             _ => None,
         }
     }
@@ -62,7 +71,7 @@ impl Length {
         match self {
             Self::Absolute(abs) => *abs,
             Self::Ratio(ratio) => base * ratio,
-            Self::Rational(numer, denom) => base * (*numer as f32 / denom.get() as f32),
+            Self::Rational(numer, denom) => base * rational_value(*numer, *denom),
         }
     }
 
@@ -72,7 +81,7 @@ impl Length {
         match self {
             Self::Absolute(abs) => value + abs,
             Self::Ratio(ratio) => value * ratio,
-            Self::Rational(numer, denom) => value * (*numer as f32 / denom.get() as f32),
+            Self::Rational(numer, denom) => value * rational_value(*numer, *denom),
         }
     }
 
@@ -93,9 +102,7 @@ impl Length {
                 }
             }
             Self::Ratio(ratio) => start + (end - start) * ratio,
-            Self::Rational(numer, denom) => {
-                start + (end - start) * (*numer as f32 / denom.get() as f32)
-            }
+            Self::Rational(numer, denom) => start + (end - start) * rational_value(*numer, *denom),
         }
     }
 }
@@ -133,7 +140,7 @@ impl Display for Length {
             Self::Absolute(v) => write!(f, "{v}"),
             Self::Ratio(v) => write!(f, "{}%", fstr(v * 100.)),
             Self::Rational(numer, denom) => {
-                write!(f, "{}%", fstr((*numer as f32 / denom.get() as f32) * 100.))
+                write!(f, "{}%", fstr(rational_value(*numer, *denom) * 100.))
             }
         }
     }
