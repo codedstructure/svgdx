@@ -337,6 +337,24 @@ text</rect>
 }
 
 #[test]
+fn test_text_tspan_bbox() {
+    let plain = transform_str_default(r#"<svg><text x="3" y="4">thing</text></svg>"#).unwrap();
+    let tspan =
+        transform_str_default(r#"<svg><text x="3" y="4"><tspan>thing</tspan></text></svg>"#)
+            .unwrap();
+    let multi = transform_str_default(
+        r#"<svg><text x="3" y="4"><tspan>a</tspan><tspan>b</tspan></text></svg>"#,
+    )
+    .unwrap();
+    let viewbox = |s: &str| {
+        let start = s.find("viewBox=").expect("viewBox present");
+        s[start..].split('"').nth(1).unwrap().to_owned()
+    };
+    assert_eq!(viewbox(&plain), viewbox(&tspan));
+    assert_eq!(viewbox(&plain), viewbox(&multi));
+}
+
+#[test]
 fn test_text_cdata() {
     let input = r#"
 <rect xy="0" wh="10"><![CDATA[some text]]></rect>

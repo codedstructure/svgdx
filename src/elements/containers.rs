@@ -1,5 +1,5 @@
 use super::SvgElement;
-use crate::context::TransformerContext;
+use crate::context::{ElementMap, TransformerContext};
 use crate::document::{EventKind, OutputList};
 use crate::errors::Result;
 use crate::transform::EventGen;
@@ -22,8 +22,15 @@ impl EventGen for Container<'_> {
         }
         let mut new_el = self.0.clone();
 
+        let mut text_bbox = None;
         if is_graphics_element(&new_el) {
             new_el.finalize_layout(context)?;
+            if new_el.name() == "text" {
+                // As with text-only content, a text element with child elements
+                // (e.g. tspans) contributes its anchor point to the bbox.
+                context.update_element(&new_el);
+                text_bbox = context.get_element_bbox(&new_el)?;
+            }
         }
 
         if context.config.add_metadata {
@@ -44,6 +51,8 @@ impl EventGen for Container<'_> {
 
         if self.0.name() == "defs" {
             context.clear_bbox();
+        } else if self.0.name() == "text" {
+            context.extend_bbox(text_bbox);
         } else if is_container_element(&new_el) {
             new_el.content_bbox = context.current_bbox();
             context.update_element(&new_el);
@@ -121,7 +130,6 @@ pub fn is_graphics_element(el: &SvgElement) -> bool {
 /// See <https://www.w3.org/TR/SVG11/intro.html#TermContainerElement>
 /// Note `specs` is not a standard SVG element, but is used here in similar
 /// contexts to the `defs` element.
-#[allow(dead_code)]
 fn is_container_element(el: &SvgElement) -> bool {
     matches!(
         el.name(),
