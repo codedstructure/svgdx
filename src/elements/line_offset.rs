@@ -1,6 +1,6 @@
 use super::{SvgElement, path::get_point_along_path};
 use crate::errors::{Error, Result};
-use crate::geometry::{Length, TransformAttr};
+use crate::geometry::Length;
 use crate::types::{attr_split, parse_float};
 
 fn get_point_along_line(el: &SvgElement, length: Length) -> Result<(f32, f32)> {
@@ -96,12 +96,7 @@ pub fn get_point_along_linelike_el(el: &SvgElement, length: Length) -> Result<(f
         )),
     }?;
 
-    if let Some(transform) = el.get_attr("transform") {
-        let transform: TransformAttr = transform.parse()?;
-        transform.apply_to_point(point.0, point.1)
-    } else {
-        Ok(point)
-    }
+    el.transform_attr()?.apply_to_point(point.0, point.1)
 }
 
 #[cfg(test)]

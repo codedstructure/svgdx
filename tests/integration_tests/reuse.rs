@@ -636,7 +636,7 @@ fn test_reuse_path() {
 <path id="a" d="M0 0L1 1"/>
 <reuse id="z" href="#a" xy="#a|h 2"/>
 "##;
-    let expected = r#"<path id="z" d="M0 0L1 1" transform="translate(3, 0)" class="a"/>"#;
+    let expected = r#"<path id="z" d="M0 0L1 1" transform="translate(3)" class="a"/>"#;
     let output = transform_str_default(input).unwrap();
     assert_contains!(output, expected);
 

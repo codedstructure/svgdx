@@ -9,8 +9,8 @@ use crate::context::{ContextView, ElementMap};
 use crate::elements::line_offset::get_point_along_linelike_el;
 use crate::errors::{Error, Result};
 use crate::geometry::{
-    BoundingBox, DirSpec, ElementLoc, LocSpec, Position, ScalarSpec, Size, TransformAttr,
-    TrblLength, parse_elref_suffix, strp_length,
+    BoundingBox, DirSpec, ElementLoc, LocSpec, Position, ScalarSpec, Size, TrblLength,
+    parse_elref_suffix, strp_length,
 };
 use crate::types::{
     LayoutRef, attr_split, extract_elref, extract_elref_token, extract_layoutref, fstr,
@@ -427,19 +427,16 @@ impl SvgElement {
                 }
             }
         }
-        let mut el_bbox = if self.content_bbox.is_some() {
+        let el_bbox = if self.content_bbox.is_some() {
             // container elements (`g`, `symbol`, `clipPath` etc) and paths set this
             // to the bbox of their contents
             self.content_bbox
         } else {
             self.bbox_raw()?
         };
-        // apply any `transform` attr transformations to the bbox
-        if let (Some(transform), Some(bbox)) = (self.get_attr("transform"), &mut el_bbox) {
-            let transform: TransformAttr = transform.parse()?;
-            el_bbox = Some(transform.apply(bbox)?);
-        }
-        Ok(el_bbox)
+        el_bbox
+            .map(|bbox| self.transform_attr()?.apply(&bbox))
+            .transpose()
     }
 
     fn bbox_raw(&self) -> Result<Option<BoundingBox>> {
@@ -1012,10 +1009,6 @@ mod tests {
         fn get_element_bbox(&self, _el: &SvgElement) -> Result<Option<BoundingBox>> {
             Ok(Some(self.0))
         }
-
-        fn get_element_size(&self, el: &SvgElement) -> Result<Option<Size>> {
-            el.size(self)
-        }
     }
 
     fn pos_attr_helper(
@@ -1232,10 +1225,6 @@ mod tests {
 
         fn get_element_bbox(&self, el: &SvgElement) -> Result<Option<BoundingBox>> {
             el.bbox()
-        }
-
-        fn get_element_size(&self, el: &SvgElement) -> Result<Option<Size>> {
-            el.size(self)
         }
     }
 

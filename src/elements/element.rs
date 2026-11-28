@@ -9,7 +9,7 @@ use crate::context::{ContextView, ElementMap, TransformerContext};
 use crate::document::{EventKind, InputList, OutputList, Spacing};
 use crate::errors::{Error, Result};
 use crate::expr::eval_attr;
-use crate::geometry::{BoundingBox, TransformAttr};
+use crate::geometry::{BoundingBox, TransformAttr, TransformType};
 use crate::style::{Selectable, Stylable};
 use crate::transform::{EventGen, process_events};
 use crate::types::{
@@ -43,22 +43,14 @@ impl EventGen for SvgElement {
                 },
             })?;
 
-            if let (Some(el_bbox), Some(clip_id)) = (
-                context.current_bbox(),
-                self.get_attr("clip-path").and_then(extract_urlref),
-            ) {
-                let clip_el = context
-                    .get_element(&clip_id)
-                    .ok_or_else(|| Error::Reference(clip_id))?;
-                if let ("clipPath", Some(clip_bbox)) =
-                    (clip_el.name.as_str(), context.get_element_bbox(clip_el)?)
-                {
-                    let bbox = el_bbox.intersect(&clip_bbox);
-                    context.set_bbox(bbox);
-                    let mut el = self.clone();
-                    el.content_bbox = bbox;
-                    context.update_element(&el);
-                }
+            if let Some(el_bbox) = context.current_bbox()
+                && let Some(clip_bbox) = self.clip_bbox(context)?
+            {
+                let bbox = el_bbox.intersect(&clip_bbox);
+                context.set_bbox(bbox);
+                let mut el = self.clone();
+                el.content_bbox = bbox;
+                context.update_element(&el);
             }
 
             Ok(ol)
@@ -672,6 +664,57 @@ impl SvgElement {
         Ok(())
     }
 
+    /// Parsed `transform` attribute; empty if the element doesn't have one.
+    pub fn transform_attr(&self) -> Result<TransformAttr> {
+        Ok(self
+            .get_attr("transform")
+            .map(str::parse)
+            .transpose()?
+            .unwrap_or_default())
+    }
+
+    /// Add a transformation which is applied *first* (i.e. innermost).
+    ///
+    /// This works on by *appending* to the attribute string; transforms are
+    /// applied to points in right-to-left order.
+    pub fn append_transform(&mut self, xfrm: TransformType) {
+        let value = match self.get_attr("transform") {
+            Some(existing) => format!("{existing} {xfrm}"),
+            None => xfrm.to_string(),
+        };
+        self.set_attr("transform", &value);
+    }
+
+    /// Add a transformation which is applied *last* (i.e. outermost).
+    ///
+    /// This works on by *prepending* to the attribute string; transforms are
+    /// applied to points in right-to-left order.
+    pub fn prepend_transform(&mut self, xfrm: TransformType) {
+        let value = match self.pop_attr("transform") {
+            Some(existing) => format!("{xfrm} {existing}"),
+            None => xfrm.to_string(),
+        };
+        self.set_attr("transform", &value);
+    }
+
+    /// Bounding box of the `clipPath` referenced by this element's `clip-path`
+    /// attribute, if any.
+    pub fn clip_bbox(&self, ctx: &impl ElementMap) -> Result<Option<BoundingBox>> {
+        let Some(clip_path) = self.get_attr("clip-path") else {
+            return Ok(None);
+        };
+        let clip_id = extract_urlref(clip_path)
+            .ok_or_else(|| Error::InvalidValue("clip-path".into(), clip_path.into()))?;
+        let clip_el = ctx
+            .get_element(&clip_id)
+            .ok_or_else(|| Error::Reference(clip_id))?;
+        if clip_el.name() == "clipPath" {
+            ctx.get_element_bbox(clip_el)
+        } else {
+            Ok(None)
+        }
+    }
+
     pub fn handle_rotation(&mut self) -> Result<()> {
         let angle = self.pop_num_attr("rotate")?;
         // determine center of rotation; default center of bbox
@@ -687,15 +730,44 @@ impl SvgElement {
         // attributes that we've just popped.
         let unrotated_bbox = self.bbox()?;
         if let Some((cx, cy)) = unrotated_bbox.map(|bb| bb.locspec(rot_loc)) {
-            let mut rot_xfrm = TransformAttr::new();
-            rot_xfrm.rotate_around(angle, cx, cy);
-            if let Some(xfrm) = self.pop_attr("transform") {
-                // rotation should be the outermost transform, so prepend it
-                self.set_attr("transform", &format!("{rot_xfrm} {xfrm}"));
-            } else {
-                self.set_attr("transform", &rot_xfrm.to_string());
-            }
+            // rotation should be the outermost transform (transforms apply right-to-left)
+            self.prepend_transform(TransformType::Rotate(angle, cx, cy));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_transform_attr() {
+        let mut el = SvgElement::new("rect", &[]);
+        let bbox = BoundingBox::new(0., 0., 10., 5.);
+        assert!(el.transform_attr().unwrap().is_empty());
+        assert_eq!(el.transform_attr().unwrap().apply(&bbox).unwrap(), bbox);
+
+        el.set_attr("transform", "translate(10, 20)");
+        assert_eq!(
+            el.transform_attr().unwrap().apply(&bbox).unwrap(),
+            BoundingBox::new(10., 20., 20., 25.)
+        );
+
+        el.set_attr("transform", "blob(1)");
+        assert!(el.transform_attr().is_err());
+    }
+
+    #[test]
+    fn test_compose_transforms() {
+        let mut el = SvgElement::new("g", &[]);
+        el.append_transform(TransformType::Scale(2., 2.));
+        assert_eq!(el.get_attr("transform"), Some("scale(2)"));
+        el.append_transform(TransformType::Translate(1., 1.));
+        el.prepend_transform(TransformType::Rotate(90., 0., 0.));
+        assert_eq!(
+            el.get_attr("transform"),
+            Some("rotate(90) scale(2) translate(1, 1)")
+        );
     }
 }

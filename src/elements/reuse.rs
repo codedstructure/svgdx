@@ -46,11 +46,7 @@ impl EventGen for ReuseElement<'_> {
                 }
                 "transform" => {
                     // append to any existing transform
-                    let mut xfrm = value.clone();
-                    if let Some(inst_xfrm) = instance_element.get_attr("transform") {
-                        xfrm = format!("{inst_xfrm} {xfrm}");
-                    }
-                    instance_element.set_attr("transform", &xfrm);
+                    instance_element.append_transform(value.parse()?);
                 }
                 "xy-loc" | "xy" | "cxy" | "xy1" | "xy2" | "x" | "y" | "cx" | "cy" | "x1" | "y1"
                 | "x2" | "y2" | "dx" | "dy" | "dxy" | "relpos" => {

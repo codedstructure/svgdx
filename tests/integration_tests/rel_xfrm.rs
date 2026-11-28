@@ -87,7 +87,7 @@ fn test_reuse_group_if() {
 <symbol id="a"><rect id="b" xy="7" wh="10"/><if test="1"><circle cxy="#b" r="1"/></if></symbol>
 <reuse href="#a" x="2"/>
 "##;
-    let expected = r#"<g transform="translate(-5, 0)" class="a"><rect id="b" x="7" y="7" width="10" height="10"/><circle cx="12" cy="12" r="1"/></g>"#;
+    let expected = r#"<g transform="translate(-5)" class="a"><rect id="b" x="7" y="7" width="10" height="10"/><circle cx="12" cy="12" r="1"/></g>"#;
     let output = transform_str_default(input).unwrap();
     assert_contains!(output, expected);
 }
