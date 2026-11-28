@@ -23,7 +23,7 @@
   <!-- TODO: reuse doesn't yet support relpos (e.g. `#id|h 10`) -->
   <path id="q1" d="M0 0 l17.321 -10l17.321 10l-17.321 10z" class="diamond"/>
   <text x="17.321" y="0" class="d-text diamond">do you feel lucky?</text>
-  <path id="q2" d="M0 0 l8.66 -5l8.66 5l-8.66 5z" transform="translate(50, 0)" class="diamond"/>
+  <path id="q2" d="M0 0 l8.66 -5l8.66 5l-8.66 5z" transform="translate(50)" class="diamond"/>
   <text x="58.66" y="0" class="d-text d-text-small diamond">
     <tspan x="58.66" dy="-0.525em">are you</tspan><tspan x="58.66" dy="1.05em"> sure?</tspan>
   </text>
