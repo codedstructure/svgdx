@@ -636,7 +636,7 @@ fn test_reuse_path() {
 <path id="a" d="M0 0L1 1"/>
 <reuse id="z" href="#a" xy="#a|h 2"/>
 "##;
-    let expected = r#"<path id="z" d="M0 0L1 1" transform="translate(3, 0)" class="a"/>"#;
+    let expected = r#"<path id="z" d="M0 0L1 1" transform="translate(3)" class="a"/>"#;
     let output = transform_str_default(input).unwrap();
     assert_contains!(output, expected);
 
@@ -1015,4 +1015,33 @@ fn test_var_fallback() {
     assert_contains!(output, expected2);
     assert_contains!(output, expected3);
     assert_contains!(output, expected4);
+}
+
+#[test]
+fn test_reuse_rotate() {
+    // rotate on the use element itself.
+    let input = r##"
+<symbol id="t"><rect  wh="20 5"/></symbol>
+<use href="#t" rotate="0"/>
+<circle id="z1" xy="^|h 2" r="1"/>
+<use href="#t" rotate="90"/>
+<circle id="z2" xy="^|h 2" r="1"/>
+"##;
+    let expected1 = r#"<circle id="z1" cx="23" cy="2.5" r="1"/>"#;
+    let expected2 = r#"<circle id="z2" cx="15.5" cy="2.5" r="1"/>"#;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(output, expected1);
+    assert_contains!(output, expected2);
+
+    // same thing but reuse rather than use.
+    let input = r##"
+<symbol id="t"><rect  wh="20 5"/></symbol>
+<reuse href="#t" rotate="0"/>
+<circle id="z1" xy="^|h 2" r="1"/>
+<reuse href="#t" rotate="90"/>
+<circle id="z2" xy="^|h 2" r="1"/>
+"##;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(output, expected1);
+    assert_contains!(output, expected2);
 }

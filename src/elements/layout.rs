@@ -9,8 +9,8 @@ use crate::context::{ContextView, ElementMap};
 use crate::elements::line_offset::get_point_along_linelike_el;
 use crate::errors::{Error, Result};
 use crate::geometry::{
-    BoundingBox, DirSpec, ElementLoc, LocSpec, Position, ScalarSpec, Size, TransformAttr,
-    TrblLength, parse_elref_suffix, strp_length,
+    BoundingBox, DirSpec, ElementLoc, LocSpec, Position, ScalarSpec, Size, TrblLength,
+    parse_elref_suffix, strp_length,
 };
 use crate::types::{
     LayoutRef, attr_split, extract_elref, extract_elref_token, extract_layoutref, fstr,
@@ -156,7 +156,7 @@ impl SvgElement {
         }
     }
 
-    pub fn resolve_position(&mut self, ctx: &mut impl ContextView) -> Result<()> {
+    pub fn resolve_position(&mut self, ctx: &mut impl ContextView) -> Result<Position> {
         // Ensure relative ElRef offsets are resolved wrt this element
         ctx.set_current_element(self);
 
@@ -166,19 +166,13 @@ impl SvgElement {
         eval_size_attributes(self, ctx)?;
         resolve_size_delta(self);
 
-        let mut force_origin = false;
-        // Special-case xy with relpos, e.g. xy="#elem|h 2" and xy-loc
+        // dirspec case xy with relpos, e.g. xy="#elem|h 2" (via internal relpos attr)
         if let Some(relpos) = self.pop_attr("relpos") {
-            // xy won't have been expanded in the relpos case
-            if let Some(mut pos) = self.pos_from_dirspec(&relpos, ctx)? {
-                if let Some(bb) = self.content_bbox {
-                    pos.translate(-bb.x1(), -bb.y1());
-                }
-                pos.set_position_attrs(self);
-            } else {
-                return Err(Error::InvalidValue("dirspec".into(), relpos));
-            }
-        } else if let Some(xy_loc) = self.pop_attr("xy-loc") {
+            return self.pos_from_dirspec(&relpos, ctx);
+        }
+
+        let mut force_origin = false;
+        if let Some(xy_loc) = self.pop_attr("xy-loc") {
             // xy + xy_loc processing
             expand_pos_from_loc(self, &xy_loc)?;
             // This is a hack to indicate the element was positioned via xy, so
@@ -188,27 +182,33 @@ impl SvgElement {
             force_origin = true;
         }
         eval_pos_attributes(self, ctx, force_origin)?;
+        Position::try_from(self as &SvgElement)
+    }
 
-        let mut p = Position::try_from(self as &SvgElement)?;
+    // Adjust position for content bbox of g/use elements
+    pub(super) fn reposition_content_to_origin(
+        &mut self,
+        pos: &Position,
+        ctx: &mut impl ContextView,
+    ) -> Result<Position> {
+        let mut pos = pos.clone();
         if self.name() == "g" {
             if let Some(bb) = self.content_bbox {
-                p.update_size(&Size::new(bb.width(), bb.height()));
-                p.translate(-bb.x1(), -bb.y1());
+                pos.update_size(&Size::new(bb.width(), bb.height()));
+                pos.translate(-bb.x1(), -bb.y1());
             }
         } else if self.name() == "use" {
             let el = ctx.get_target_element(self)?;
             if let Some(sz) = el.size(ctx)? {
-                p.update_size(&sz);
+                pos.update_size(&sz);
                 if let "circle" | "ellipse" = el.name() {
                     // The referenced element is defined by its center,
                     // but use elements are defined by top-left pos.
-                    p.translate(sz.width / 2., sz.height / 2.);
+                    pos.translate(sz.width / 2., sz.height / 2.);
                 }
             }
         }
-        p.set_position_attrs(self);
-
-        Ok(())
+        Ok(pos)
     }
 
     pub fn get_element_loc_coord(
@@ -427,19 +427,16 @@ impl SvgElement {
                 }
             }
         }
-        let mut el_bbox = if self.content_bbox.is_some() {
+        let el_bbox = if self.content_bbox.is_some() {
             // container elements (`g`, `symbol`, `clipPath` etc) and paths set this
             // to the bbox of their contents
             self.content_bbox
         } else {
             self.bbox_raw()?
         };
-        // apply any `transform` attr transformations to the bbox
-        if let (Some(transform), Some(bbox)) = (self.get_attr("transform"), &mut el_bbox) {
-            let transform: TransformAttr = transform.parse()?;
-            el_bbox = Some(transform.apply(bbox)?);
-        }
-        Ok(el_bbox)
+        el_bbox
+            .map(|bbox| self.transform_attr()?.apply(&bbox))
+            .transpose()
     }
 
     fn bbox_raw(&self) -> Result<Option<BoundingBox>> {
@@ -609,20 +606,10 @@ impl SvgElement {
     ///   H - horizontal to the left
     ///   v - vertical below
     ///   V - vertical above
-    pub fn pos_from_dirspec(
-        &self,
-        input: &str,
-        ctx: &impl ContextView,
-    ) -> Result<Option<Position>> {
-        if !input.contains(RELPOS_SEP) {
-            return Ok(None);
-        }
-        // element-relative position can only be applied via xy attribute
+    pub fn pos_from_dirspec(&self, input: &str, ctx: &impl ContextView) -> Result<Position> {
+        // element-relative position can only be applied via relpos attribute
         // containing RELPOS_SEP.
-        let (layout_ref, remain) = match extract_layoutref(input) {
-            Ok(parsed) => parsed,
-            Err(_) => return Ok(None),
-        };
+        let (layout_ref, remain) = extract_layoutref(input)?;
         let remain = remain.trim_start_matches(RELPOS_SEP);
         if let Some(bbox) = layout_ref.bbox(ctx)? {
             let parts = remain.find(|c: char| c.is_whitespace());
@@ -671,7 +658,7 @@ impl SvgElement {
                 pos.y_start = Some(y + dy);
                 pos.y_end = Some(y + dy + this_height);
             }
-            Ok(Some(pos))
+            Ok(pos)
         } else {
             Err(Error::MissingBBox(format!("no bbox: {input}")))
         }
@@ -1022,10 +1009,6 @@ mod tests {
         fn get_element_bbox(&self, _el: &SvgElement) -> Result<Option<BoundingBox>> {
             Ok(Some(self.0))
         }
-
-        fn get_element_size(&self, el: &SvgElement) -> Result<Option<Size>> {
-            el.size(self)
-        }
     }
 
     fn pos_attr_helper(
@@ -1242,10 +1225,6 @@ mod tests {
 
         fn get_element_bbox(&self, el: &SvgElement) -> Result<Option<BoundingBox>> {
             el.bbox()
-        }
-
-        fn get_element_size(&self, el: &SvgElement) -> Result<Option<Size>> {
-            el.size(self)
         }
     }
 

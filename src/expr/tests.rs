@@ -11,7 +11,7 @@ use super::expression::{
 use crate::context::{ContextView, ElementMap, VariableMap};
 use crate::elements::SvgElement;
 use crate::errors::{Error, Result};
-use crate::geometry::{BoundingBox, Size};
+use crate::geometry::BoundingBox;
 use crate::types::ElRef;
 
 fn assert_nearly_eq(a: f32, b: f32) {
@@ -54,10 +54,6 @@ impl ElementMap for TestContext {
 
     fn get_element_bbox(&self, el: &SvgElement) -> Result<Option<BoundingBox>> {
         el.bbox()
-    }
-
-    fn get_element_size(&self, el: &SvgElement) -> Result<Option<Size>> {
-        el.size(self)
     }
 }
 

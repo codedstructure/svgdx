@@ -3,10 +3,10 @@ use crate::document::{InputEvent, Library, parse_library};
 use crate::elements::{SvgElement, is_layout_element};
 use crate::errors::{Error, Result};
 use crate::expr::eval_attr;
-use crate::geometry::{BoundingBox, BoundingBoxBuilder, Size, TransformAttr};
+use crate::geometry::{BoundingBox, BoundingBoxBuilder};
 use crate::scope::ScopeStack;
 use crate::style::{ThemeDef, ThemeType, builtin_theme};
-use crate::types::{ElRef, OrderIndex, extract_urlref, parse_float};
+use crate::types::{ElRef, OrderIndex, parse_float};
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -75,7 +75,6 @@ pub trait ElementMap {
     fn set_current_element(&mut self, _el: &SvgElement);
     fn get_element(&self, elref: &ElRef) -> Option<&SvgElement>;
     fn get_element_bbox(&self, el: &SvgElement) -> Result<Option<BoundingBox>>;
-    fn get_element_size(&self, el: &SvgElement) -> Result<Option<Size>>;
     fn get_target_element(&self, el: &SvgElement) -> Result<SvgElement> {
         Ok(el.clone())
     }
@@ -106,13 +105,6 @@ impl ElementMap for TransformerContext {
             ElRef::Prev(num) => self.get_element_offset(-(num.get() as isize)),
             ElRef::Next(num) => self.get_element_offset(num.get() as isize),
         }
-    }
-
-    fn get_element_size(&self, el: &SvgElement) -> Result<Option<Size>> {
-        let target_el = self.get_target_element(el)?;
-        let el_size = target_el.size(self)?;
-
-        Ok(el_size)
     }
 
     fn get_target_element(&self, el: &SvgElement) -> Result<SvgElement> {
@@ -154,9 +146,9 @@ impl ElementMap for TransformerContext {
             )));
         }
 
+        // `bbox()` includes the target's own `transform`.
         let mut el_bbox = target_el.bbox()?;
 
-        // TODO: move following to element::bbox() ?
         if let "use" | "reuse" = el.name() {
             // assumes el has already had position & attributes resolved
             let translate_x = el.get_attr("x");
@@ -169,21 +161,16 @@ impl ElementMap for TransformerContext {
                     translate_y.map(parse_float).unwrap_or(Ok(0.))?,
                 ));
             }
+            // The use/reuse's own `transform` is distinct from the target's.
+            if let Some(bbox) = &el_bbox {
+                el_bbox = Some(el.transform_attr()?.apply(bbox)?);
+            }
         }
 
-        // TODO: this logic is duplicated in `impl EventGen for SvgElement` so
-        // it works in both '^' contexts and root SVG bbox generation context.
-        // Can't just move this to SvgElement::bbox() as it needs ElementMap.
-        if let (Some(clip_path), Some(bbox)) = (el.get_attr("clip-path"), &mut el_bbox) {
-            let clip_id = extract_urlref(clip_path)
-                .ok_or_else(|| Error::InvalidValue("clip-path".into(), clip_path.into()))?;
-            let clip_el = self
-                .get_element(&clip_id)
-                .ok_or_else(|| Error::Reference(clip_id))?;
-            if let ("clipPath", Some(clip_bbox)) = (clip_el.name(), self.get_element_bbox(clip_el)?)
-            {
-                el_bbox = bbox.intersect(&clip_bbox);
-            }
+        if let Some(bbox) = &el_bbox
+            && let Some(clip_bbox) = el.clip_bbox(self)?
+        {
+            el_bbox = bbox.intersect(&clip_bbox);
         }
 
         // determine how many levels up we need to go to find common ancestor. OrderIndex is already
@@ -211,10 +198,7 @@ impl ElementMap for TransformerContext {
                             oi
                         )));
                     }
-                    if let Some(xfrm_attr) = el.get_attr("transform") {
-                        let xfrm: TransformAttr = xfrm_attr.parse().unwrap_or_default();
-                        *bbox = xfrm.apply(bbox)?;
-                    }
+                    *bbox = el.transform_attr()?.apply(bbox)?;
                 }
             }
         }

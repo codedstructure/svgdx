@@ -420,7 +420,7 @@ fn test_nested_surround_with_defaults() {
 </svg>
 "##;
     let expected1 = r#"<rect id="a2" x="19" y="-2" width="19" height="11" class="d-surround"/>"#;
-    let expected2 = r#"<g transform="translate(21, 0)">"#;
+    let expected2 = r#"<g transform="translate(21)">"#;
     let output = transform_str_default(input).unwrap();
     assert_contains!(output, expected1);
     assert_contains!(output, expected2);

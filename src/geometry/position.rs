@@ -1,6 +1,6 @@
 use crate::elements::SvgElement;
 use crate::errors::Error;
-use crate::geometry::{BoundingBox, Size};
+use crate::geometry::{BoundingBox, Size, TransformType};
 
 #[derive(Clone, Default)]
 pub struct Position {
@@ -280,11 +280,7 @@ impl Position {
             y += dy;
         }
         if x != 0. || y != 0. {
-            let mut xy_xfrm = format!("translate({x}, {y})");
-            if let Some(exist_xfrm) = element.get_attr("transform") {
-                xy_xfrm = format!("{exist_xfrm} {xy_xfrm}");
-            }
-            element.set_attr("transform", &xy_xfrm);
+            element.append_transform(TransformType::Translate(x, y)); //format!("translate({x}, {y})"));
         }
         // assumes element is g/path/polyline/polygon etc where these attrs
         // have no meaning.

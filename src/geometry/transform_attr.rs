@@ -4,29 +4,8 @@ use crate::errors::{Error, Result};
 use crate::geometry::BoundingBox;
 use crate::types::{fstr, parse_float};
 
-impl BoundingBox {
-    pub fn xfrm_scale(&self, sx: f32, sy: f32) -> Self {
-        // scale about (0, 0) - not the center of the bbox
-        Self::new(
-            self.x1() * sx,
-            self.y1() * sy,
-            self.x2() * sx,
-            self.y2() * sy,
-        )
-    }
-
-    pub fn xfrm_translate(&self, dx: f32, dy: f32) -> Self {
-        Self::new(
-            self.x1() + dx,
-            self.y1() + dy,
-            self.x2() + dx,
-            self.y2() + dy,
-        )
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
-enum TransformType {
+pub enum TransformType {
     Translate(f32, f32),
     Scale(f32, f32),
     Rotate(f32, f32, f32),
@@ -145,10 +124,29 @@ impl FromStr for TransformAttr {
 impl std::fmt::Display for TransformType {
     fn fmt(&self, w: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match *self {
-            TransformType::Translate(tx, ty) => write!(w, "translate({}, {})", fstr(tx), fstr(ty)),
-            TransformType::Scale(sx, sy) => write!(w, "scale({}, {})", fstr(sx), fstr(sy)),
+            TransformType::Translate(tx, ty) => {
+                if ty == 0. {
+                    // single entry: ty is zero.
+                    write!(w, "translate({})", fstr(tx))
+                } else {
+                    write!(w, "translate({}, {})", fstr(tx), fstr(ty))
+                }
+            }
+            TransformType::Scale(sx, sy) => {
+                if (sx - sy).abs() < 1e-6 {
+                    // single entry: both sx and sy.
+                    write!(w, "scale({})", fstr(sx))
+                } else {
+                    write!(w, "scale({}, {})", fstr(sx), fstr(sy))
+                }
+            }
             TransformType::Rotate(angle, cx, cy) => {
-                write!(w, "rotate({}, {}, {})", fstr(angle), fstr(cx), fstr(cy))
+                if (cx, cy) == (0., 0.) {
+                    // no cx/cy; rotate around origin.
+                    write!(w, "rotate({})", fstr(angle))
+                } else {
+                    write!(w, "rotate({}, {}, {})", fstr(angle), fstr(cx), fstr(cy))
+                }
             }
             TransformType::SkewX(angle) => write!(w, "skewX({})", fstr(angle)),
             TransformType::SkewY(angle) => write!(w, "skewY({})", fstr(angle)),
@@ -180,12 +178,9 @@ impl std::fmt::Display for TransformAttr {
     }
 }
 
-#[allow(dead_code)]
 impl TransformAttr {
-    pub fn new() -> Self {
-        Self {
-            transforms: Vec::new(),
-        }
+    pub fn is_empty(&self) -> bool {
+        self.transforms.is_empty()
     }
 
     pub fn apply_to_point(&self, x: f32, y: f32) -> Result<(f32, f32)> {
@@ -233,6 +228,10 @@ impl TransformAttr {
     }
 
     pub fn apply(&self, bbox: &BoundingBox) -> Result<BoundingBox> {
+        // avoid down-sampling floating point below when there's nothing to do.
+        if self.is_empty() {
+            return Ok(*bbox);
+        }
         // TODO: ideally we'd get the convex hull of the shape (or simply a set
         // of points on the shape boundary, even internal) and transform each point
         // to derive the resulting bounding box; this currently over-estimates
@@ -269,35 +268,6 @@ impl TransformAttr {
             (16384.0 * max_x).round() / 16384.0,
             (16384.0 * max_y).round() / 16384.0,
         ))
-    }
-
-    pub fn translate(&mut self, tx: f32, ty: f32) {
-        self.transforms.push(TransformType::Translate(tx, ty));
-    }
-
-    pub fn scale(&mut self, sx: f32, sy: f32) {
-        self.transforms.push(TransformType::Scale(sx, sy));
-    }
-
-    pub fn rotate(&mut self, angle: f32) {
-        self.transforms.push(TransformType::Rotate(angle, 0., 0.));
-    }
-
-    pub fn rotate_around(&mut self, angle: f32, cx: f32, cy: f32) {
-        self.transforms.push(TransformType::Rotate(angle, cx, cy));
-    }
-
-    pub fn skewx(&mut self, angle: f32) {
-        self.transforms.push(TransformType::SkewX(angle));
-    }
-
-    pub fn skewy(&mut self, angle: f32) {
-        self.transforms.push(TransformType::SkewY(angle));
-    }
-
-    pub fn matrix(&mut self, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32) {
-        self.transforms
-            .push(TransformType::Matrix(a, b, c, d, e, f));
     }
 }
 
@@ -381,15 +351,26 @@ mod test {
         assert_eq!(t.apply_to_point(1., 2.).unwrap(), (22., 44.));
     }
 
+    impl TransformAttr {
+        fn push_front(&mut self, transform: TransformType) {
+            self.transforms.insert(0, transform);
+        }
+
+        fn push_back(&mut self, transform: TransformType) {
+            self.transforms.push(transform);
+        }
+    }
+
     #[test]
     fn test_transform_roundtrip() {
-        let mut t = TransformAttr::new();
-        t.translate(10., 20.);
-        t.scale(2., 3.);
-        t.rotate(45.);
-        t.skewx(10.);
-        t.skewy(20.);
-        t.matrix(1., 0., 0., 1., 0., 0.);
+        let mut t = TransformAttr::default();
+        t.push_back(TransformType::Translate(10., 20.));
+        t.push_back(TransformType::Scale(2., 3.));
+        t.push_back(TransformType::Rotate(45., 0., 0.));
+        t.push_back(TransformType::SkewX(10.));
+        t.push_back(TransformType::SkewY(20.));
+        t.push_back(TransformType::Matrix(1., 0., 0., 1., 0., 0.));
+        t.push_front(TransformType::Translate(1., 2.));
         let t2 = t.to_string();
         let t3: TransformAttr = t2.parse().unwrap();
         assert_eq!(t, t3);

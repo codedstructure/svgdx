@@ -63,10 +63,6 @@ impl<C: ContextView> crate::context::ElementMap for PathEvalContext<'_, C> {
         self.base.get_element_bbox(el)
     }
 
-    fn get_element_size(&self, el: &SvgElement) -> Result<Option<crate::geometry::Size>> {
-        self.base.get_element_size(el)
-    }
-
     fn get_target_element(&self, el: &SvgElement) -> Result<SvgElement> {
         self.base.get_target_element(el)
     }

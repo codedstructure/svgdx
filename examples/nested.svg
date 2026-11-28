@@ -36,7 +36,7 @@
     </g>
 
     <rect id="a2" x="19" y="-2" width="24" height="20" style="fill: lime;" class="bg d-softshadow d-surround"/>
-    <g transform="translate(21, 0)">
+    <g transform="translate(21)">
       <rect width="20" height="7" style="fill: silver;" class="d-softshadow"/>
       <text x="10" y="3.5" class="d-text">something</text>
       <rect x="2.5" y="9" width="15" height="7" style="fill: silver;" class="next d-softshadow"/>
@@ -52,7 +52,7 @@
     </g>
 
     <rect id="a3" x="45" y="-2" width="19" height="25" style="fill: lime;" class="bg d-softshadow d-surround"/>
-    <g transform="translate(47, 0)">
+    <g transform="translate(47)">
       <rect width="15" height="12" style="fill: silver;" class="d-softshadow"/>
       <text x="7.5" y="6" class="d-text">
         <tspan x="7.5" dy="-0.525em">this</tspan><tspan x="7.5" dy="1.05em">one</tspan>
@@ -62,7 +62,7 @@
     </g>
 
     <rect id="a4" x="66" y="-2" width="19" height="20" style="fill: lime;" class="bg d-softshadow d-surround"/>
-    <g transform="translate(68, 0)">
+    <g transform="translate(68)">
       <rect width="15" height="7" style="fill: silver;" class="d-softshadow"/>
       <text x="7.5" y="3.5" class="d-text">top</text>
       <rect x="0" y="9" width="15" height="7" style="fill: silver;" class="next d-softshadow"/>
