@@ -3,7 +3,7 @@ use super::state::PathState;
 use super::syntax::{PathSyntax, SvgPathSyntax};
 use crate::Result;
 use crate::context::ContextView;
-use crate::types::fstr;
+use crate::utils::fstr;
 
 // bearing commands only affect lines / moves, hence in this module.
 pub(super) struct Bearing {

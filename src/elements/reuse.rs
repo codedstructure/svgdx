@@ -3,7 +3,8 @@ use crate::context::TransformerContext;
 use crate::document::OutputList;
 use crate::errors::{Error, Result};
 use crate::transform::EventGen;
-use crate::types::{ElRef, parse_float};
+use crate::types::ElRef;
+use crate::utils::parse_float;
 
 #[derive(Debug, Clone)]
 pub struct ReuseElement<'a>(pub &'a SvgElement);

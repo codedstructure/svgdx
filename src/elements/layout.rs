@@ -13,9 +13,9 @@ use crate::geometry::{
     parse_elref_suffix, strp_length,
 };
 use crate::types::{
-    LayoutRef, attr_split, extract_elref, extract_elref_token, extract_layoutref, fstr,
-    layoutref_split, parse_float, split_compound_attr,
+    LayoutRef, extract_elref, extract_elref_token, extract_layoutref, layoutref_split,
 };
+use crate::utils::{attr_split, fstr, parse_float, split_compound_attr};
 
 /// Replace all refspec entries in a string with lookup results
 /// Suitable for use with path `d` or polyline `points` attributes

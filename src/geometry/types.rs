@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use crate::constants::{EDGESPEC_SEP, LOCSPEC_SEP};
 use crate::errors::{Error, Result};
-use crate::types::{attr_split, fstr, parse_float};
+use crate::utils::{attr_split, fstr, parse_float};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Size {

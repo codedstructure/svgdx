@@ -57,6 +57,7 @@ pub mod server;
 mod style;
 mod transform;
 mod types;
+mod utils;
 
 // expose builtin example svgdx document for library users
 pub use builtin::example_document;

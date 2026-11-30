@@ -8,7 +8,8 @@ use crate::Result;
 use crate::context::ContextView;
 use crate::elements::SvgElement;
 use crate::geometry::BoundingBox;
-use crate::types::{VarName, fstr};
+use crate::types::VarName;
+use crate::utils::fstr;
 
 pub struct SetVar {
     name: String,

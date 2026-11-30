@@ -32,7 +32,7 @@ use crate::document::{EventKind, OutputList, Spacing};
 use crate::errors::Result;
 use crate::geometry::{Length, strp_length};
 use crate::transform::EventGen;
-use crate::types::{attr_split, fstr, parse_float};
+use crate::utils::{attr_split, fstr, parse_float};
 
 #[derive(Debug, PartialEq)]
 struct GradStop {

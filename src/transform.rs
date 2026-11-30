@@ -5,7 +5,8 @@ use crate::elements::{SvgElement, element_pipeline};
 use crate::errors::{Error, Result};
 use crate::geometry::{BoundingBox, LocSpec};
 use crate::style::{self, ContextTheme};
-use crate::types::{AttrMap, OrderIndex, attr_split, fstr, split_unit};
+use crate::types::{AttrMap, OrderIndex};
+use crate::utils::{attr_split, fstr, split_unit};
 use crate::{AutoStyleMode, ErrorMode, TransformConfig};
 
 use std::collections::{BTreeMap, HashMap};

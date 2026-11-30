@@ -4,7 +4,8 @@ use crate::context::ElementMap;
 use crate::elements::SvgElement;
 use crate::errors::{Error, Result};
 use crate::geometry::{BoundingBox, ElementLoc, parse_elref_suffix};
-use crate::types::{attr_split_cycle, extract_elref, fstr, parse_float};
+use crate::types::extract_elref;
+use crate::utils::{attr_split_cycle, fstr, parse_float};
 
 #[derive(Clone)]
 pub struct LineConnector {

@@ -12,9 +12,8 @@ use crate::expr::eval_attr;
 use crate::geometry::{BoundingBox, TransformAttr, TransformType};
 use crate::style::{Selectable, Stylable};
 use crate::transform::{EventGen, process_events};
-use crate::types::{
-    AttrMap, ClassList, ElRef, OrderIndex, StyleMap, extract_urlref, fstr, parse_float,
-};
+use crate::types::{AttrMap, ClassList, ElRef, OrderIndex, StyleMap, extract_urlref};
+use crate::utils::{fstr, parse_float};
 
 use core::fmt::Display;
 

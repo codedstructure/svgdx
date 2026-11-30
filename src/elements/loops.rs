@@ -4,7 +4,7 @@ use crate::document::OutputList;
 use crate::errors::{Error, Result};
 use crate::expr::{eval_attr, eval_condition, eval_list};
 use crate::transform::EventGen;
-use crate::types::{parse_float, parse_int};
+use crate::utils::{parse_float, parse_int};
 
 #[derive(Debug, Clone, PartialEq)]
 enum LoopType {

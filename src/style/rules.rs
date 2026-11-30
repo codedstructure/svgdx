@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use crate::types::fstr;
+use crate::utils::fstr;
 
 use super::colours::DARK_COLOURS;
 use super::types::{MatchResult, MatchType, Rule, Selected, Selector, Style};

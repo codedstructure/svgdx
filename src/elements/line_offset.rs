@@ -1,7 +1,7 @@
 use super::{SvgElement, path::get_point_along_path};
 use crate::errors::{Error, Result};
 use crate::geometry::{Length, point_distance};
-use crate::types::{attr_split, parse_float};
+use crate::utils::{attr_split, parse_float};
 
 /// Split a `Length` into (is_ratio, value)
 fn length_parts(length: Length) -> (bool, f32) {

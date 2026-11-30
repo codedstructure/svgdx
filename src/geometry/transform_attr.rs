@@ -2,7 +2,7 @@ use std::str::FromStr;
 
 use crate::errors::{Error, Result};
 use crate::geometry::BoundingBox;
-use crate::types::{fstr, parse_float};
+use crate::utils::{fstr, parse_float};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum TransformType {

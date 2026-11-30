@@ -7,7 +7,7 @@ use crate::context::ElementMap;
 use crate::elements::SvgElement;
 use crate::errors::{Error, Result};
 use crate::geometry::{BoundingBox, Length, strp_length};
-use crate::types::fstr;
+use crate::utils::fstr;
 
 /// Result type for resolving two bboxes.
 struct BBoxResolution {

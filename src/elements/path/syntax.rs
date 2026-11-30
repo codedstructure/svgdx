@@ -4,7 +4,8 @@ use crate::context::ContextView;
 use crate::elements::layout::expand_single_relspec;
 use crate::errors::{Error, Result};
 use crate::expr::{eval_attr, extract_expr, extract_var};
-use crate::types::{extract_elref_token, parse_float, parse_int};
+use crate::types::extract_elref_token;
+use crate::utils::{parse_float, parse_int};
 
 // https://www.w3.org/TR/SVG11/paths.html#PathDataBNF
 // plus svgdx bearing and repeat extensions.

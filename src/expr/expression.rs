@@ -11,7 +11,8 @@ use crate::constants::{
 use crate::context::{ContextView, VariableMap};
 use crate::errors::{Error, Result};
 use crate::geometry::{BoundingBox, ScalarSpec, parse_elref_suffix};
-use crate::types::{VarName, extract_layoutref, fstr};
+use crate::types::{VarName, extract_layoutref};
+use crate::utils::fstr;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExprValue {

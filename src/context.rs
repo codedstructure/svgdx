@@ -6,7 +6,8 @@ use crate::expr::eval_attr;
 use crate::geometry::{BoundingBox, BoundingBoxBuilder};
 use crate::scope::ScopeStack;
 use crate::style::{ThemeDef, ThemeType, builtin_theme};
-use crate::types::{ElRef, OrderIndex, parse_float};
+use crate::types::{ElRef, OrderIndex};
+use crate::utils::parse_float;
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};

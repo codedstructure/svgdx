@@ -3,7 +3,8 @@ use crate::elements::SvgElement;
 use crate::elements::line_offset::get_point_along_linelike_el;
 use crate::errors::{Error, Result};
 use crate::geometry::ElementLoc;
-use crate::types::{ElRef, attr_split_cycle, fstr, parse_float};
+use crate::types::ElRef;
+use crate::utils::{attr_split_cycle, fstr, parse_float};
 
 use super::markdown::{MdSpan, get_md_value};
 

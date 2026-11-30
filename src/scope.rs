@@ -1,5 +1,6 @@
 use crate::elements::SvgElement;
-use crate::types::{AttrMap, StyleMap, attr_split};
+use crate::types::{AttrMap, StyleMap};
+use crate::utils::attr_split;
 
 use std::collections::HashMap;
 

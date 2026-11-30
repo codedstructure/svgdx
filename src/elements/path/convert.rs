@@ -1,7 +1,7 @@
 use super::SvgElement;
 use crate::errors::{Error, Result};
 use crate::geometry::point_distance;
-use crate::types::{attr_split, fstr, parse_float};
+use crate::utils::{attr_split, fstr, parse_float};
 
 pub fn points_to_path(element: &SvgElement) -> Result<SvgElement> {
     let (mut points, max_radius) = if let (Some(r), Some(p)) = (

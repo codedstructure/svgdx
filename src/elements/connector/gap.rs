@@ -1,6 +1,6 @@
 use crate::errors::{Error, Result};
 use crate::geometry::{Length, point_distance, strp_length};
-use crate::types::attr_split_cycle;
+use crate::utils::attr_split_cycle;
 
 const GAP_EPSILON: f32 = 1e-6;
 

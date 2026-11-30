@@ -5,7 +5,7 @@ use crate::errors::{Error, Result};
 use crate::expr::eval_attr;
 use crate::style::{ThemeType, extract_themes};
 use crate::transform::{EventGen, process_events};
-use crate::types::{parse_bool, parse_float, parse_int};
+use crate::utils::{parse_bool, parse_float, parse_int};
 
 #[derive(Debug, Clone)]
 pub struct DefaultsElement<'a>(pub &'a SvgElement);

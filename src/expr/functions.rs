@@ -1,7 +1,7 @@
 use super::expression::{EvalState, ExprValue};
 use crate::errors::{Error, Result};
 use crate::geometry::{BoundingBox, LocSpec};
-use crate::types::parse_float;
+use crate::utils::parse_float;
 
 use rand::prelude::*;
 use std::str::FromStr;
