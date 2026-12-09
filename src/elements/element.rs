@@ -3,7 +3,7 @@ use super::preprocess::preprocess_dpoints;
 use super::{
     ConfigElement, ConnectorType, Container, DefaultsElement, ForElement, GradientElement,
     GroupElement, IfElement, LoopElement, ReuseElement, SpecsElement, ThemesElement, VarElement,
-    is_connector, process_text_attr,
+    is_connector, is_content_element, process_text_attr,
 };
 use crate::context::{ContextView, ElementMap, TransformerContext};
 use crate::document::{EventKind, InputList, OutputList, Spacing};
@@ -37,7 +37,9 @@ impl EventGen for SvgElement {
                     GradientElement(self).generate_events(context)
                 }
                 _ => match self.event_range {
-                    Some((start, end)) if start != end => Container(self).generate_events(context),
+                    Some((start, end)) if start != end && !is_content_element(self) => {
+                        Container(self).generate_events(context)
+                    }
                     _ => OtherElement(self).generate_events(context),
                 },
             })?;
@@ -82,9 +84,22 @@ impl EventGen for OtherElement<'_> {
             e.set_attr("href", &format!("#{id}"));
         }
 
+        // Elements such as `<rect>` or `<foreignObject>` are laid out like any other
+        // element, but may also have inner content (e.g. `<title>`, or HTML).
+        let mut inner = if is_content_element(&e) && !self.0.is_empty_element() {
+            Some(
+                self.0
+                    .process_inner_events(e.order_index.clone(), context)?,
+            )
+        } else {
+            None
+        };
+
         let events = e.element_events(context)?;
         for svg_ev in events {
-            let is_empty = matches!(svg_ev, EventKind::Empty(_));
+            let has_inner =
+                inner.is_some() && matches!(svg_ev, EventKind::Empty(_) | EventKind::Start(_));
+            let is_empty = matches!(svg_ev, EventKind::Empty(_)) && !has_inner;
             let adapted = if let EventKind::Empty(mut raw) | EventKind::Start(mut raw) = svg_ev {
                 let attrs = raw.get_attrs_mut();
                 attrs.retain(|(k, _v)| k != "data-src-line" && k != "_" && k != "__");
@@ -106,6 +121,13 @@ impl EventGen for OtherElement<'_> {
             };
 
             output.push(adapted);
+            // inner content belongs to the element itself, which is the first
+            // Start / Empty event (any text elements generated from a `text`
+            // attribute follow it).
+            if has_inner && let Some(inner) = inner.take() {
+                output.extend(inner);
+                output.push(EventKind::End(e.name().to_owned()));
+            }
         }
         if self.0.name == "point" {
             // point elements don't contribute to parent bounding box,

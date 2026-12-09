@@ -1,6 +1,7 @@
 use crate::Error;
 use crate::constants::{LOCSPEC_SEP, RELPOS_SEP};
 use crate::context::TransformerContext;
+use crate::document::{EventKind, Spacing};
 use crate::elements::SvgElement;
 use crate::elements::containers::is_graphics_element;
 use crate::errors::Result;
@@ -39,7 +40,8 @@ fn apply_defaults(el: SvgElement, context: &mut TransformerContext) -> SvgElemen
     next
 }
 
-/// Convert text-only inner content on a graphics element into a `text` attribute
+/// Convert inner text on a graphics element into a `text` attribute,
+/// retaining any inner elements (e.g. `<title>`)
 fn inner_text_to_attr(el: SvgElement, context: &TransformerContext) -> SvgElement {
     let mut next = el;
     if next.has_attr("text") || next.has_attr("md") {
@@ -54,23 +56,42 @@ fn inner_text_to_attr(el: SvgElement, context: &TransformerContext) -> SvgElemen
         return next;
     };
 
-    let mut inner_text = None;
+    let mut inner_texts = Vec::new();
+    let mut cdata = None;
+    // child elements, comments etc, which must be retained
+    let mut has_other = false;
+    let mut depth = 0usize;
     for ev in inner_events.iter() {
-        if let Some(text) = ev.text_string() {
-            if inner_text.is_none() {
-                inner_text = Some(text);
+        match &ev.event {
+            _ if depth > 0 => match &ev.event {
+                EventKind::Start(_) => depth += 1,
+                EventKind::End(_) => depth -= 1,
+                _ => {}
+            },
+            EventKind::Text(text) => inner_texts.push(text.clone()),
+            EventKind::CData(data) => cdata = Some(data.clone()),
+            EventKind::Start(_) => {
+                depth = 1;
+                has_other = true;
             }
-        } else if let Some(cdata) = ev.cdata_string() {
-            inner_text = Some(cdata);
-        } else {
-            return next;
+            _ => has_other = true,
         }
     }
 
-    if let Some(text) = inner_text {
-        // convert to an empty element with text attribute
+    if has_other {
+        // A `text` element's content is the text itself, so only
+        // text-only content can be converted.
+        if next.name() == "text" {
+            return next;
+        }
+        // whitespace between child elements isn't text content
+        inner_texts.retain(|text| Spacing::from_text(text).is_none());
+    }
+
+    if let Some(text) = cdata.or_else(|| inner_texts.into_iter().next()) {
         next.set_attr("text", &text);
-        if let Some((start, _end)) = next.event_range {
+        if !has_other && let Some((start, _end)) = next.event_range {
+            // convert to an empty element with text attribute
             next.event_range = Some((start, start));
         }
     }

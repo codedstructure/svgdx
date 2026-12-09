@@ -286,3 +286,18 @@ fn test_root_svg_style_combo() {
     let output = transform_str_default(input).unwrap();
     assert_contains!(output, expected);
 }
+
+#[test]
+fn test_root_svg_bbox_element_with_inner_element() {
+    // Inner elements such as <title> must not prevent the outer element
+    // from being laid out and contributing to the root bbox.
+    for inner in [
+        r#"<rect wh="20"><title>thing</title></rect>"#,
+        r#"<foreignObject wh="20"><div xmlns="http://www.w3.org/1999/xhtml">hi</div></foreignObject>"#,
+    ] {
+        let input = format!(r#"<svg><config border="0"/>{inner}</svg>"#);
+        let output = transform_str_default(&input).unwrap();
+        assert_contains!(output, r#"viewBox="0 0 20 20""#);
+        assert_contains!(output, r#"width="20" height="20""#);
+    }
+}

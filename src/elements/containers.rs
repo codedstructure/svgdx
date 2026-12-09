@@ -124,6 +124,13 @@ pub fn is_graphics_element(el: &SvgElement) -> bool {
     )
 }
 
+/// Elements which are laid out and rendered as a single shape, but may still
+/// have inner content such as `<title>`, `<desc>` or (for `foreignObject`) HTML.
+/// `text` is excluded as its inner content is part of the text itself.
+pub fn is_content_element(el: &SvgElement) -> bool {
+    el.name() == "foreignObject" || (el.name() != "text" && is_graphics_element(el))
+}
+
 /// See <https://www.w3.org/TR/SVG11/intro.html#TermContainerElement>
 /// Note `specs` is not a standard SVG element, but is used here in similar
 /// contexts to the `defs` element.
