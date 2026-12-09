@@ -8,6 +8,7 @@ export const svgOutputContainer = document.querySelector('#svg-output');
 export const textOutputContainer = document.querySelector('#text-output');
 export const errorOutput = document.querySelector('#error-output');
 export const statusbar = document.querySelector('#statusbar');
+export const toolbar = document.querySelector('#toolbar');
 
 // Splitters
 export const mainSplit = document.getElementById('main-split');

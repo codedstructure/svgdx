@@ -1,6 +1,6 @@
 // Statusbar module - handles status display and source line navigation
 
-import { svgOutputContainer, statusbar, clientToSvg } from './dom.js';
+import { svgOutputContainer, statusbar, clientToSvg, toolbar } from './dom.js';
 
 export function getDefaultStatusText() {
     return window.svgdx_version_label || 'svgdx';
@@ -17,18 +17,26 @@ export function formatStatusError(message) {
 export function initStatusbar(editor) {
     statusbar.innerText = getDefaultStatusText();
 
-    // Mouse/pointer move updates statusbar with context info
-    document.addEventListener('pointermove', (e) => {
-        const svg = svgOutputContainer.querySelector('svg');
-
-        // Show tooltip for elements with data-info attribute
-        if (typeof e.target.dataset.info !== 'undefined') {
+    toolbar.querySelectorAll('button[data-info]').forEach(btn => {
+        btn.addEventListener('pointerenter', (e) => {
             statusbar.innerText = e.target.dataset.info;
-            return;
-        }
+        });
+        btn.addEventListener('pointerleave', () => {
+            statusbar.innerText = getDefaultStatusText();
+        });
+    });
 
+    svgOutputContainer.addEventListener('pointerleave', () => {
+        statusbar.innerText = getDefaultStatusText();
+    });
+
+    // Mouse/pointer move updates statusbar with context info
+    svgOutputContainer.addEventListener('pointermove', (e) => {
+        const svg = svgOutputContainer.querySelector('svg');
         // Show SVG position and element info when over SVG
-        if (svg !== null && e.target.closest('div > svg') === svg) {
+        if (svg !== null &&
+                typeof e.target.closest !== 'undefined' &&
+                e.target.closest('div > svg') === svg) {
             // Clear previous highlights
             editor.clearHighlight();
 
@@ -81,7 +89,7 @@ export function initStatusbar(editor) {
     });
 
     // Double-click on SVG element to jump to source line
-    document.addEventListener('dblclick', (e) => {
+    svgOutputContainer.addEventListener('dblclick', (e) => {
         const svg = svgOutputContainer.querySelector('svg');
 
         // Must be an element within the SVG output, not the background
