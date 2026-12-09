@@ -1,7 +1,7 @@
 // Layout module - handles editor layout modes
 
 import { VALID_LAYOUTS, DEFAULT_LAYOUT, MOBILE_BREAKPOINT, VALID_MOBILE_LAYOUTS, DEFAULT_MOBILE_LAYOUT } from './config.js';
-import { container, editorContainer, outputContainer, svgOutputContainer, textOutputContainer } from './dom.js';
+import { container, editorContainer, outputContainer, svgOutputContainer, textOutputContainer, mainSplit, outputSplit } from './dom.js';
 import { saveState } from './storage.js';
 import { hideAllPopups } from './toolbar.js';
 
@@ -100,6 +100,8 @@ export function updateLayout(selection, onUpdate) {
         el.style.height = '';
         el.style.minHeight = '';
     }
+    mainSplit.classList.remove('minimized');
+    outputSplit.classList.remove('minimized');
 
     // Apply layout-specific settings
     switch (selection) {
@@ -112,6 +114,18 @@ export function updateLayout(selection, onUpdate) {
             setDefaultWidth(editorContainer);
             svgOutputContainer.classList.add('maximized');
             textOutputContainer.classList.add('minimized');
+            break;
+        case 'full-editor':
+            textOutputContainer.classList.add('minimized');
+            svgOutputContainer.classList.add('minimized');
+            mainSplit.classList.add('minimized');
+            outputSplit.classList.add('minimized');
+            break;
+        case 'full-svg':
+            editorContainer.classList.add('minimized');
+            textOutputContainer.classList.add('minimized');
+            mainSplit.classList.add('minimized');
+            outputSplit.classList.add('minimized');
             break;
         case 'h-text':
             setDefaultHeight(editorContainer);
@@ -141,6 +155,8 @@ export function updateMobileLayout(mobileLayout, onUpdate) {
         el.style.height = '';
         el.style.minHeight = '';
     }
+    mainSplit.classList.remove('minimized');
+    outputSplit.classList.remove('minimized');
 
     // Determine orientation
     const orientation = getMobileOrientation();

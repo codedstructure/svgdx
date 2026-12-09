@@ -8,6 +8,8 @@ const ICON_PATHS = Object.freeze({
     layoutVerticalText: 'M8 0v16M1 2h3M1 3.5h3.5M2 5h3.5M2 6.5h5M1 8h3M1 9.5h5M1 11h4M11 3h2v2h-2zM12 5v3M8 8h8M10 10h3m-3 1.5h4m-4 1.5h3m-3 1.5h4',
     layoutHorizontal: 'M0 8h16 M1 1h3M1 2.5h5M2 4h7M2 5.5h5M1 7h4M6 12v-1h-2v2h2v-1h4v-1h2v2h-2v-1',
     layoutHorizontalText: 'M0 8h16 M1 1h3M1 2.5h5M2 4h7M2 5.5h5M1 7h4M6 12v-1h-2v2h2v-1h2M8 8v8M10 10h3m-3 1.5h4m-4 1.5h3m-3 1.5h4',
+    layoutFullEditor: 'M2 3h5M2 4.5h8M2 6h6M2 7.5h9M2 9h4M2 10.5h8M2 12h6M2 13.5h9',
+    layoutFullSvg: 'M3 3h4v3h-4zM5 6v4h3M8 8h5v4h-5z',
 });
 
 const DESKTOP_LAYOUT_ROWS = [
@@ -54,6 +56,29 @@ const DESKTOP_LAYOUT_ROWS = [
                 info: 'Show the editor above SVG and text output',
                 classNames: ['popup-layout-action'],
                 dataset: { layoutSelection: 'h-text' }
+            }
+        ]
+    },
+    {
+        label: 'Full',
+        actions: [
+            {
+                id: 'layout-full-editor',
+                icon: 'layoutFullEditor',
+                title: 'Full text editor',
+                ariaLabel: 'Full text editor',
+                info: 'Show only the text editor',
+                classNames: ['popup-layout-action'],
+                dataset: { layoutSelection: 'full-editor' }
+            },
+            {
+                id: 'layout-full-svg',
+                icon: 'layoutFullSvg',
+                title: 'Full SVG output',
+                ariaLabel: 'Full SVG output',
+                info: 'Show only the SVG output',
+                classNames: ['popup-layout-action'],
+                dataset: { layoutSelection: 'full-svg' }
             }
         ]
     }

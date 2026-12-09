@@ -15,7 +15,7 @@ export const ZOOM_SPEED = 0.15;
 export const MAX_ZOOM_OUT = 10;
 
 // Valid layout options
-export const VALID_LAYOUTS = ['vertical', 'horizontal', 'v-text', 'h-text'];
+export const VALID_LAYOUTS = ['vertical', 'horizontal', 'v-text', 'h-text', 'full-editor', 'full-svg'];
 export const DEFAULT_LAYOUT = 'vertical';
 
 // PNG export resolutions
