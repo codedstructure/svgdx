@@ -1,61 +1,31 @@
 use super::SvgElement;
-use crate::context::{ElementMap, TransformerContext};
+use crate::context::TransformerContext;
 use crate::document::{EventKind, OutputList};
 use crate::errors::Result;
 use crate::transform::EventGen;
 
-/// Container will be used for many elements which contain other elements,
-/// but have no independent behaviour, such as defs, linearGradient, etc.
+/// Container will be used for elements which contain other elements, but have
+/// no layout of their own, such as defs, marker, etc.
 #[derive(Debug, Clone)]
 pub struct Container<'a>(pub &'a SvgElement);
 
 impl EventGen for Container<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
-        let Some(inner_events) = self.0.inner_events(context) else {
-            return Ok(OutputList::new());
-        };
-
         // Special case <svg> elements with an xmlns attribute - passed through
         // transparently, with no bbox calculation.
         if self.0.name() == "svg" && self.0.get_attr("xmlns").is_some() {
             return Ok(self.0.all_events(context).into());
         }
+
+        let inner = self.0.inner_event_list(context)?;
         let mut new_el = self.0.clone();
-
-        if is_graphics_element(&new_el) {
-            new_el.finalize_layout(context)?;
-        }
-
-        if context.config.add_metadata {
-            new_el.set_attr("data-src-line", &self.0.src_line.to_string());
-        }
-        let mut events = OutputList::new();
-        events.push(EventKind::Start(new_el.clone().into()));
-        let need_inner_processing = inner_events.iter().any(|e| e.element().is_some());
-        let evlist = if !need_inner_processing {
-            // no inner processing needed - return events as-is
-            inner_events.into()
-        } else {
-            self.0
-                .process_inner_events(new_el.order_index.clone(), context)?
-        };
-        events.extend(evlist);
-        events.push(EventKind::End(self.0.name().to_owned()));
-
-        if self.0.name() == "defs" {
+        if new_el.name() == "defs" {
             context.clear_bbox();
-        } else if self.0.name() == "text" {
-            // As with text-only content, a text element with child elements
-            // (e.g. tspans) contributes its anchor point to the bbox.
-            context.update_element(&new_el);
-            let text_bbox = context.get_element_bbox(&new_el)?;
-            context.extend_bbox(text_bbox);
-        } else if is_container_element(&new_el) {
+        } else {
             new_el.content_bbox = context.current_bbox();
             context.update_element(&new_el);
         }
-
-        Ok(events)
+        new_el.render(inner, context)
     }
 }
 
@@ -124,17 +94,10 @@ pub fn is_graphics_element(el: &SvgElement) -> bool {
     )
 }
 
-/// Elements which are laid out and rendered as a single shape, but may still
-/// have inner content such as `<title>`, `<desc>` or (for `foreignObject`) HTML.
-/// `text` is excluded as its inner content is part of the text itself.
-pub fn is_content_element(el: &SvgElement) -> bool {
-    el.name() == "foreignObject" || (el.name() != "text" && is_graphics_element(el))
-}
-
 /// See <https://www.w3.org/TR/SVG11/intro.html#TermContainerElement>
 /// Note `specs` is not a standard SVG element, but is used here in similar
 /// contexts to the `defs` element.
-fn is_container_element(el: &SvgElement) -> bool {
+pub fn is_container_element(el: &SvgElement) -> bool {
     matches!(
         el.name(),
         "a" | "defs"
@@ -147,8 +110,9 @@ fn is_container_element(el: &SvgElement) -> bool {
                 | "svg"
                 | "switch"
                 | "symbol"
-                // Following not listed as a 'container element', but acts like it
+                // Following not listed as 'container elements', but act like it
                 | "clipPath"
+                | "filter"
                 // Following are non-standard.
                 | "specs"
     )
