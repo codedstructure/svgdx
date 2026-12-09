@@ -975,3 +975,23 @@ fn test_md_parser_safety() {
         );
     }
 }
+
+#[test]
+fn test_inner_text_with_inner_element() {
+    // Inner text is promoted to a text attribute, retaining inner elements.
+    let input = r#"<svg><rect wh="20"><title>thing</title>This is some text</rect></svg>"#;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(
+        output,
+        r#"<rect width="20" height="20"><title>thing</title></rect>"#
+    );
+    assert_contains!(output, ">This is some text</text>");
+    assert_not_contains!(output, "<title>This is some text");
+}
+
+#[test]
+fn test_inner_text_title_not_promoted() {
+    let input = r#"<svg><rect wh="20"><title>thing</title></rect></svg>"#;
+    let output = transform_str_default(input).unwrap();
+    assert_not_contains!(output, "<text");
+}

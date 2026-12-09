@@ -13,7 +13,7 @@ mod special;
 mod text;
 
 use connector::{ConnectorType, is_connector};
-use containers::{Container, GroupElement};
+use containers::{Container, GroupElement, is_container_element};
 use gradient::GradientElement;
 use loops::{ForElement, IfElement, LoopElement};
 use reuse::ReuseElement;
