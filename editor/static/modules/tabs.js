@@ -1,7 +1,6 @@
 // Tabs module - handles tab switching and content management
 
-import { DEFAULT_CONTENT } from './config.js';
-import { getTabContent, saveState } from './storage.js';
+import { defaultContent, getTabContent, saveState } from './storage.js';
 
 const tabDocs = new Map();
 const tabCursorPositions = new Map();
@@ -9,7 +8,7 @@ const tabScrollPositions = new Map();
 
 function getTabDocument(tabNum, content) {
     if (!tabDocs.has(tabNum)) {
-        tabDocs.set(tabNum, new CodeMirror.Doc(content || DEFAULT_CONTENT, 'xml'));
+        tabDocs.set(tabNum, new CodeMirror.Doc(content || defaultContent(), 'xml'));
     }
     return tabDocs.get(tabNum);
 }

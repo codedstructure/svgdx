@@ -14,9 +14,6 @@ export const ZOOM_DELAY_MS = 50;
 export const ZOOM_SPEED = 0.15;
 export const MAX_ZOOM_OUT = 10;
 
-// Default content for new tabs, loaded from svgdx-bootstrap.js
-export const DEFAULT_CONTENT = window.svgdx_example_document;
-
 // Valid layout options
 export const VALID_LAYOUTS = ['vertical', 'horizontal', 'v-text', 'h-text'];
 export const DEFAULT_LAYOUT = 'vertical';

@@ -1,7 +1,7 @@
 // Storage module - handles localStorage with versioned JSON blob
 // Includes migration from legacy storage format
 
-import { STORAGE_VERSION, DEFAULT_CONTENT, VALID_LAYOUTS, DEFAULT_LAYOUT, VALID_MOBILE_LAYOUTS, DEFAULT_MOBILE_LAYOUT, DEFAULT_SLIDER_VALUE, SLIDER_MIN, SLIDER_MAX } from './config.js';
+import { STORAGE_VERSION, VALID_LAYOUTS, DEFAULT_LAYOUT, VALID_MOBILE_LAYOUTS, DEFAULT_MOBILE_LAYOUT, DEFAULT_SLIDER_VALUE, SLIDER_MIN, SLIDER_MAX } from './config.js';
 
 const STORAGE_KEY = 'svgdx-state';
 
@@ -17,6 +17,13 @@ function createDefaultState() {
         mobileLayout: DEFAULT_MOBILE_LAYOUT,
         tabs: {}
     };
+}
+
+/**
+ * Default content for new tabs, loaded from svgdx-bootstrap.js
+ */
+export function defaultContent() {
+    return window.svgdx_example_document;
 }
 
 /**
@@ -70,7 +77,7 @@ export function saveState(state) {
 function ensureTab(state, tabNum) {
     if (!state.tabs[tabNum] || typeof state.tabs[tabNum] !== 'object') {
         state.tabs[tabNum] = {
-            input: DEFAULT_CONTENT,
+            input: defaultContent(),
             sliderValue: DEFAULT_SLIDER_VALUE,
         };
     }
@@ -84,15 +91,15 @@ export function getTabContent(state, tabNum) {
     const tab = state.tabs[tabNum];
     if (!tab) {
         // If tab doesn't exist, create it with defaults
-        return DEFAULT_CONTENT;
+        return defaultContent();
     }
     if (typeof tab === 'object') {
-        return tab.input || DEFAULT_CONTENT;
+        return tab.input || defaultContent();
     } else if (typeof tab === 'string') {
         // Handle legacy case where tab content was just a string
         return tab;
     }
-    return DEFAULT_CONTENT;
+    return defaultContent();
 }
 
 /**

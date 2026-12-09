@@ -35,8 +35,12 @@ mdbook:
 wasm:
 	sh scripts/wasm_build.sh
 
+wasm-serve: wasm
+	cd editor/ && python3 -m http.server --bind 127.0.0.1
+
 examples:
 	bash scripts/refresh_examples.sh
 
 clean:
 	cargo clean
+	rm -rf editor/pkg
