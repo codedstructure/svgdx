@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Changed: including the stdlib is now opt-out; the `--stdlib` flag has been
+  removed and a `--no-stdlib` flag has been added.
+
 ## [0.34.1 - 2026-11-14]
 
 - Fixed: wasm32 builds were broken in 0.34.0

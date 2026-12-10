@@ -3,7 +3,7 @@ use crate::cli::{cargo_bin, pkg_name, run_cmd};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use svgdx::cli::{CliAction, parse_args};
 
@@ -18,7 +18,7 @@ fn test_cmdline_bad_args() {
 fn test_cmdline_help() {
     let mut cmd = Command::new(cargo_bin());
     cmd.arg("-h");
-    let (code, out) = run_cmd(&mut cmd).unwrap(); //assert!(matches!(run(&mut cmd), Ok((2, _))));
+    let (code, out) = run_cmd(&mut cmd).unwrap();
     assert_eq!(code, 0);
     assert_contains!(out, "Usage");
 }
@@ -138,6 +138,25 @@ text"/>
 
     let reformatted = std::fs::read_to_string(outfile.path()).expect("could not read outfile");
     assert_eq!(reformatted, expected);
+}
+
+#[test]
+fn test_stdlib_inclusion() {
+    // create tmp file requiring d:document *without* --no-stdlib...
+    let mut tmpfile = TestTempFile::new();
+    write!(tmpfile, r##"<svg><reuse href="#d:document"/></svg>"##).unwrap();
+    let mut args = vec!["-i", tmpfile.path().to_str().unwrap(), "-o", "-"];
+    let mut cmd = Command::new(cargo_bin());
+    cmd.args(&args).stdout(Stdio::null());
+    let (code, _) = run_cmd(&mut cmd).unwrap();
+    assert_eq!(code, 0);
+
+    // ... and with it (should error)
+    let mut cmd = Command::new(cargo_bin());
+    args.push("--no-stdlib");
+    cmd.args(&args).stdout(Stdio::null());
+    let (code, _) = run_cmd(&mut cmd).unwrap();
+    assert_eq!(code, 1);
 }
 
 static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);

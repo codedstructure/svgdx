@@ -30,7 +30,7 @@ pub struct TransformArgs {
     pub error_mode: ErrorMode,
     pub vars: Vec<VarSpec>,
     pub include_files: Vec<String>,
-    pub stdlib: bool,
+    pub omit_stdlib: bool,
 }
 
 impl Default for TransformArgs {
@@ -54,7 +54,7 @@ impl Default for TransformArgs {
             error_mode: ErrorMode::default(),
             vars: vec![],
             include_files: vec![],
-            stdlib: false,
+            omit_stdlib: false,
         }
     }
 }
@@ -84,7 +84,7 @@ impl TryFrom<TransformArgs> for TransformConfig {
             library_sources: vec![],
         };
 
-        if args.stdlib {
+        if !args.omit_stdlib {
             config = config.with_stdlib();
         }
 
@@ -130,7 +130,7 @@ pub fn common_usage() -> String {
                                 ({error_modes_str})
   -D, --var <KEY=VALUE>         Variable key=value pairs (may be repeated)
       --include <FILE>          Include library file (may be repeated)
-      --stdlib                  Include built-in standard library ('d' namespace)"#
+      --no-stdlib               Omit the built-in standard library ('d' namespace)"#
     )
 }
 
@@ -181,8 +181,8 @@ impl TransformArgs {
             "--include" => {
                 self.include_files.push(take_value(key, embedded, args)?);
             }
-            "--stdlib" => {
-                self.stdlib = true;
+            "--no-stdlib" => {
+                self.omit_stdlib = true;
             }
             _ => return Ok(false),
         }

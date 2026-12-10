@@ -148,8 +148,6 @@ An SVG reproduction of this diagram created using `svgdx` is shown below:
 
 ## Builtin stdlib
 
-(requires `--stdlib` argument)
-
 ![](stdlib.svg)
 
 [source](stdlib.svg)&nbsp;&nbsp;&nbsp;&nbsp;[input file](stdlib.xml)

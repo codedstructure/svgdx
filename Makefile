@@ -17,11 +17,11 @@ $(SVGDX): $(SRC_FILES)
 	cargo build --release --bin svgdx --no-default-features --features "cli"
 
 serve: svgdx-server
-	$(SVGDX_SERVER) --stdlib --open
+	$(SVGDX_SERVER) --open
 
 dev-serve:
 	# dev-mode for allowing CSS / JS to be refreshed
-	cargo run --bin svgdx-server -- --stdlib --open
+	cargo run --bin svgdx-server -- --open
 
 check:
 	sh scripts/check.sh
