@@ -20,7 +20,7 @@
     text.d-text-top, tspan.d-text-top { dominant-baseline: text-before-edge; }
     text.d-text-left, tspan.d-text-left { text-anchor: start; }
     text.d-text-bold, tspan.d-text-bold { font-weight: bold; }
-    rect.d-softshadow, circle.d-softshadow, ellipse.d-softshadow, polygon.d-softshadow { filter: url(#d-softshadow); }
+    rect.d-softshadow, circle.d-softshadow, ellipse.d-softshadow, polygon.d-softshadow, foreignObject.d-softshadow { filter: url(#d-softshadow); }
   ]]>
   </style>
   <rect x="-3" y="-10" width="36" height="52" class="d-fill-silver d-softshadow d-surround"/>

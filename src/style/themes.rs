@@ -7,6 +7,8 @@ use crate::context::{TransformerContext, VariableMap};
 use crate::document::{EventKind, InputEvent, InputList};
 use crate::elements::{SvgElement, apply_theme_var};
 use crate::errors::{Error, Result};
+use crate::types::StyleMap;
+use crate::utils::fstr;
 
 const THEME_FILL: &str = "_theme_fill";
 const THEME_STROKE: &str = "_theme_stroke";
@@ -220,5 +222,24 @@ impl ContextTheme {
 
     pub fn background(&self) -> &str {
         &self.background
+    }
+
+    // styles suitable for injecting into HTML
+    pub fn html_styles(&self) -> StyleMap {
+        let mut styles = StyleMap::new();
+        styles.insert("font-family", self.font_family.clone());
+        styles.insert("font-size", format!("{}px", fstr(self.font_size)));
+        if let Some(weight) = &self.font_weight {
+            styles.insert("font-weight", weight.clone());
+        }
+        // As for SVG text, the text colour is the self stroke.
+        styles.insert("color", self.stroke.clone());
+        // TODO: decide whether border / padding / background should be defaults...
+        styles.insert("background", self.fill.clone());
+        styles.insert(
+            "border",
+            format!("{}px solid {}", self.stroke_width, self.stroke),
+        );
+        styles
     }
 }

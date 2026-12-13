@@ -1,0 +1,17 @@
+<svg>
+  <rect id="s" wh="50 10" text="SVG" class="d-fill-lightblue"/>
+  <html id="h" xy="^|v 10" wh="100 50" class="d-softshadow" style="color:grey; background:papayawhip; border: 3px inset;">
+    <h2>Abstract</h2>
+    <p>
+This specification defines the features and syntax for Scalable Vector Graphics (SVG) Version 1.1, a modularized language for describing two-dimensional vector and mixed vector/raster graphics in XML.
+    </p>
+    <p><i>taken from</i><a href="https://www.w3.org/TR/SVG11/Overview.html">https://www.w3.org/TR/SVG11/Overview.html</a></p>
+  </html>
+
+  <html id="n" xy="#h|h 10" wh="40 20">
+    <b>note:</b> HTML content can be fragile, and is unlikely to work outside web browser applications.
+  </html>
+
+  <line start="#s" end="#h" class="d-arrow"/>
+  <line start="#n" end="#h" class="d-dot"/>
+</svg>
