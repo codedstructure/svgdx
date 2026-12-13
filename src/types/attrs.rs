@@ -266,12 +266,22 @@ impl StyleMap {
         }
     }
 
+    /// Merge styles, keeping existing ones.
     pub fn merge_styles(&self, other: &Self) -> Self {
         let mut merged = self.clone();
         for (key, value) in other {
             if !merged.contains_key(key.as_str()) {
                 merged.insert(key.clone(), value.clone());
             }
+        }
+        merged
+    }
+
+    /// Override styles with another map.
+    pub fn override_with(&self, other: &Self) -> Self {
+        let mut merged = self.clone();
+        for (key, value) in other {
+            merged.insert(key.clone(), value.clone());
         }
         merged
     }

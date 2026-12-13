@@ -2,7 +2,7 @@ use super::path::{points_to_path, process_path_data};
 use super::preprocess::preprocess_dpoints;
 use super::{
     ConfigElement, ConnectorType, Container, DefaultsElement, ForElement, ForeignObject,
-    GradientElement, GroupElement, IfElement, LoopElement, ReuseElement, SpecsElement,
+    GradientElement, GroupElement, HtmlElement, IfElement, LoopElement, ReuseElement, SpecsElement,
     ThemesElement, VarElement, is_connector, is_container_element, process_text_attr,
 };
 use crate::context::{ContextView, ElementMap, TransformerContext};
@@ -33,6 +33,7 @@ impl EventGen for SvgElement {
                 "defaults" => DefaultsElement(self).generate_events(context),
                 "for" => ForElement(self).generate_events(context),
                 "foreignObject" => ForeignObject(self).generate_events(context),
+                "html" => HtmlElement(self).generate_events(context),
                 "g" | "symbol" => GroupElement(self).generate_events(context),
                 "linearGradient" | "radialGradient" => {
                     GradientElement(self).generate_events(context)
@@ -203,6 +204,10 @@ impl SvgElement {
 
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    pub fn set_name(&mut self, name: &str) {
+        self.name = name.to_string();
     }
 
     pub fn add_class(&mut self, class: &str) {

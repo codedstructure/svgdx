@@ -2,7 +2,9 @@ use super::SvgElement;
 use crate::context::{ElementMap, TransformerContext};
 use crate::document::{EventKind, OutputList};
 use crate::errors::Result;
+use crate::style::ContextTheme;
 use crate::transform::EventGen;
+use crate::types::StyleMap;
 
 /// Container will be used for elements which contain other elements, but have
 /// no layout of their own, such as defs, marker, etc.
@@ -45,6 +47,83 @@ impl EventGen for ForeignObject<'_> {
 
         let inner = self.0.inner_events(context).map(OutputList::from);
         let output = e.render(inner, context)?;
+        context.extend_bbox(bbox);
+        Ok(output)
+    }
+}
+
+/// The `<html>` element is a convenience wrapper generating a `<foreignObject>`
+/// containing a single XHTML `<div>`, with the `<html>` element's own content
+/// inside it, e.g. `<html wh="30" style="color: red">hi</html>` becomes
+///
+/// ```xml
+/// <foreignObject width="30" height="30">
+///   <div xmlns="http://www.w3.org/1999/xhtml" style="...">hi</div>
+/// </foreignObject>
+/// ```
+///
+/// All attributes of `<html>` (layout, `id`, etc.) apply to the `<foreignObject>`
+/// except `style`, which (mostly!) applies to the `<div>`.
+#[derive(Debug, Clone)]
+pub struct HtmlElement<'a>(pub &'a SvgElement);
+
+impl HtmlElement<'_> {
+    /// Styles for the `<div>`, in increasing order of priority: fixed styles;
+    /// theme styles; the `style` attribute of the source `<html>` element.
+    fn div_styles(user: &StyleMap, theme: &ContextTheme) -> StyleMap {
+        StyleMap::from(vec![
+            // styles to fill the `<foreignObject>`
+            ("width".to_string(), "100%".to_string()),
+            ("height".to_string(), "100%".to_string()),
+            ("box-sizing".to_string(), "border-box".to_string()),
+            // for readability; can be overridden by user styles
+            ("padding".to_string(), "2px".to_string()),
+        ])
+        .override_with(&theme.html_styles())
+        .override_with(user)
+    }
+}
+
+impl EventGen for HtmlElement<'_> {
+    fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
+        const XHTML_NS: &str = "http://www.w3.org/1999/xhtml";
+
+        let mut e = self.0.clone();
+
+        // styles are handled differently to most attrs, so can't just pop_attr() it.
+        let mut user_styles = e.get_styles().clone();
+        let mut fo_styles = StyleMap::new();
+        // most styles are moved to the inner div, but some need to be on the
+        // foreignObject; this list is based on https://www.w3.org/TR/SVG11/propidx.html
+        for style in ["overflow", "clip", "display"] {
+            if let Some(val) = user_styles.pop(style) {
+                fo_styles.insert(style, val);
+            }
+        }
+        e.set_styles(fo_styles);
+
+        // convert `html` element to `foreignObject`
+        e.set_name("foreignObject");
+        e.finalize_layout(context)?;
+
+        context.update_element(&e);
+        let bbox = context.get_element_bbox(&e)?;
+
+        // create inner div for content with user styles and xhtml namespace
+        let mut div = SvgElement::new("div", &[("xmlns".to_string(), XHTML_NS.to_string())]);
+        div.set_styles(Self::div_styles(
+            &user_styles,
+            &ContextTheme::from_context(context),
+        ));
+
+        let mut inner = OutputList::new();
+        inner.push(EventKind::Start(div.into()));
+        if let Some(content) = self.0.inner_events(context) {
+            inner.extend(OutputList::from(content).iter());
+        }
+        inner.push(EventKind::End("div".to_string()));
+
+        let output = e.render(Some(inner), context)?;
         context.extend_bbox(bbox);
         Ok(output)
     }
