@@ -17,7 +17,7 @@
     text.d-text-bold, tspan.d-text-bold { font-weight: bold; }
     text.d-text-larger, tspan.d-text-larger { font-size: 6px; }
     text.d-text-small, tspan.d-text-small { font-size: 2px; }
-    rect.d-softshadow, circle.d-softshadow, ellipse.d-softshadow, polygon.d-softshadow { filter: url(#d-softshadow); }
+    rect.d-softshadow, circle.d-softshadow, ellipse.d-softshadow, polygon.d-softshadow, foreignObject.d-softshadow { filter: url(#d-softshadow); }
   ]]>
   </style>
 

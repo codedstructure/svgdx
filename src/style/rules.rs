@@ -449,11 +449,11 @@ impl StyleProvider for ShadowStyles {
     fn get_rules(&self) -> Vec<Rule> {
         vec![
             Rule {
-                selector: Selector::BasicShape(MatchType::Class("d-softshadow".to_string())),
+                selector: Selector::AreaShape(MatchType::Class("d-softshadow".to_string())),
                 styles: vec![Style::new("filter", "url(#d-softshadow)")],
             },
             Rule {
-                selector: Selector::BasicShape(MatchType::Class("d-hardshadow".to_string())),
+                selector: Selector::AreaShape(MatchType::Class("d-hardshadow".to_string())),
                 styles: vec![Style::new("filter", "url(#d-hardshadow)")],
             },
         ]
@@ -461,11 +461,11 @@ impl StyleProvider for ShadowStyles {
 
     fn on_match(&mut self, _rule: &Rule, selected: &Selected) -> bool {
         if !self.need_softshadow
-            && matches!(selected, Selected::BasicShape(MatchResult::Class(s)) if s == "d-softshadow")
+            && matches!(selected, Selected::AreaShape(MatchResult::Class(s)) if s == "d-softshadow")
         {
             self.need_softshadow = true;
         } else if !self.need_hardshadow
-            && matches!(selected, Selected::BasicShape(MatchResult::Class(s)) if s == "d-hardshadow")
+            && matches!(selected, Selected::AreaShape(MatchResult::Class(s)) if s == "d-hardshadow")
         {
             self.need_hardshadow = true;
         }

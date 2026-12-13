@@ -24,7 +24,7 @@
     text.d-text-small, tspan.d-text-small { font-size: 2px; }
     @keyframes d-flow-animation { from { stroke-dashoffset: 5; } to { stroke-dashoffset: 0; } }
     .d-flow-slow { animation: 2s linear 0s infinite running d-flow-animation; stroke-dasharray: 1 1.5; }
-    rect.d-hardshadow, circle.d-hardshadow, ellipse.d-hardshadow, polygon.d-hardshadow { filter: url(#d-hardshadow); }
+    rect.d-hardshadow, circle.d-hardshadow, ellipse.d-hardshadow, polygon.d-hardshadow, foreignObject.d-hardshadow { filter: url(#d-hardshadow); }
   ]]>
   </style>
   <rect id="alice" width="20" height="15" rx="2" class="d-fill-grey d-hardshadow"/>

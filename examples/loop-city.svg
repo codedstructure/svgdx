@@ -9,7 +9,7 @@
   <style>
     <![CDATA[
     rect, circle, ellipse, polygon { stroke-width: 0.5; fill: white; stroke: black; }
-    rect.d-softshadow, circle.d-softshadow, ellipse.d-softshadow, polygon.d-softshadow { filter: url(#d-softshadow); }
+    rect.d-softshadow, circle.d-softshadow, ellipse.d-softshadow, polygon.d-softshadow, foreignObject.d-softshadow { filter: url(#d-softshadow); }
   ]]>
   </style>
   <rect x="1" y="1" width="15" height="15" class="d-softshadow"/>

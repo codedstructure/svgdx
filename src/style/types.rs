@@ -40,6 +40,8 @@ pub enum Selector {
     LineLike(MatchType),
     // Matches basic shapes; used for stroke/fill styles
     BasicShape(MatchType),
+    // Matches shapes with interior area; used for shadow styles
+    AreaShape(MatchType),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +51,7 @@ pub enum Selected {
     Class(MatchResult),
     LineLike(MatchResult),
     BasicShape(MatchResult),
+    AreaShape(MatchResult),
 }
 
 impl Selected {
@@ -59,6 +62,7 @@ impl Selected {
             Selected::Class(mr) => mr.as_class(),
             Selected::LineLike(mr) => mr.as_class(),
             Selected::BasicShape(mr) => mr.as_class(),
+            Selected::AreaShape(mr) => mr.as_class(),
         }
     }
 
@@ -69,9 +73,13 @@ impl Selected {
             Selected::Class(mr) => Some(mr),
             Selected::LineLike(mr) => Some(mr),
             Selected::BasicShape(mr) => Some(mr),
+            Selected::AreaShape(mr) => Some(mr),
         }
     }
 }
+
+const AREA_SHAPES: &[&str] = &["rect", "circle", "ellipse", "polygon", "foreignObject"];
+const BASIC_SHAPES: &[&str] = &["rect", "circle", "ellipse", "polygon"];
 
 impl Selector {
     pub fn matches<E: Selectable>(&self, element: &E) -> Option<Selected> {
@@ -122,13 +130,26 @@ impl Selector {
                 None
             }
             Selector::BasicShape(mt) => {
-                if name == "rect" || name == "circle" || name == "ellipse" || name == "polygon" {
+                if BASIC_SHAPES.contains(&name) {
                     if mt == &MatchType::Any {
                         return Some(Selected::BasicShape(MatchResult::Any));
                     }
                     for class in classes {
                         if let Some(mr) = mt.matches_class(&class) {
                             return Some(Selected::BasicShape(mr));
+                        }
+                    }
+                }
+                None
+            }
+            Selector::AreaShape(mt) => {
+                if AREA_SHAPES.contains(&name) {
+                    if mt == &MatchType::Any {
+                        return Some(Selected::AreaShape(MatchResult::Any));
+                    }
+                    for class in classes {
+                        if let Some(mr) = mt.matches_class(&class) {
+                            return Some(Selected::AreaShape(mr));
                         }
                     }
                 }
@@ -144,9 +165,16 @@ impl Selector {
                 Selector::TextLike(_) => format!("text.{class}, tspan.{class}"),
                 Selector::Class(_) => format!(".{class}"),
                 Selector::LineLike(_) => format!("line.{class}, polyline.{class}, path.{class}"),
-                Selector::BasicShape(_) => {
-                    format!("rect.{class}, circle.{class}, ellipse.{class}, polygon.{class}")
-                }
+                Selector::BasicShape(_) => BASIC_SHAPES
+                    .iter()
+                    .map(|s| format!("{s}.{class}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                Selector::AreaShape(_) => AREA_SHAPES
+                    .iter()
+                    .map(|s| format!("{s}.{class}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
             }
         } else if let Some(el) = mr.as_element() {
             // The element name is the selector
@@ -157,7 +185,8 @@ impl Selector {
                 Selector::TextLike(_) => "text, tspan".to_string(),
                 Selector::Class(_) => ".any-class".to_string(), // Placeholder for any class
                 Selector::LineLike(_) => "line, polyline, path".to_string(),
-                Selector::BasicShape(_) => "rect, circle, ellipse, polygon".to_string(),
+                Selector::BasicShape(_) => BASIC_SHAPES.join(", "),
+                Selector::AreaShape(_) => AREA_SHAPES.join(", "),
             }
         } else {
             panic!("Cannot convert selector to CSS without a class or MatchResult");
