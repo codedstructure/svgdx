@@ -13,6 +13,7 @@ mod defaults;
 mod error_handling;
 mod eval_locs;
 mod expression;
+mod foreign_object;
 mod gradient;
 mod group;
 mod if_element;

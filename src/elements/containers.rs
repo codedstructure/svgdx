@@ -1,5 +1,5 @@
 use super::SvgElement;
-use crate::context::TransformerContext;
+use crate::context::{ElementMap, TransformerContext};
 use crate::document::{EventKind, OutputList};
 use crate::errors::Result;
 use crate::transform::EventGen;
@@ -26,6 +26,27 @@ impl EventGen for Container<'_> {
             context.update_element(&new_el);
         }
         new_el.render(inner, context)
+    }
+}
+
+/// ForeignObject elements have rect-like layout semantics based on their own
+/// size/position attributes; inner content is passed through as-is and does not
+/// affect the parent bbox.
+#[derive(Debug, Clone)]
+pub struct ForeignObject<'a>(pub &'a SvgElement);
+
+impl EventGen for ForeignObject<'_> {
+    fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
+        let mut e = self.0.clone();
+        e.finalize_layout(context)?;
+
+        context.update_element(&e);
+        let bbox = context.get_element_bbox(&e)?;
+
+        let inner = self.0.inner_events(context).map(OutputList::from);
+        let output = e.render(inner, context)?;
+        context.extend_bbox(bbox);
+        Ok(output)
     }
 }
 
