@@ -116,6 +116,7 @@ export function updateLayout(selection, onUpdate) {
             textOutputContainer.classList.add('minimized');
             break;
         case 'full-editor':
+            outputContainer.classList.add('minimized');
             textOutputContainer.classList.add('minimized');
             svgOutputContainer.classList.add('minimized');
             mainSplit.classList.add('minimized');
@@ -144,7 +145,7 @@ export function updateLayout(selection, onUpdate) {
 }
 
 /**
- * Update the mobile layout (SVG or XML output)
+ * Update the mobile layout (editor with SVG or XML output, or a single full pane)
  */
 export function updateMobileLayout(mobileLayout, onUpdate) {
     // Reset containers
@@ -163,20 +164,32 @@ export function updateMobileLayout(mobileLayout, onUpdate) {
     container.dataset.layout = orientation === 'portrait' ? 'horizontal' : 'vertical';
     container.dataset.mobile = 'true';
 
-    // Set editor size based on orientation
-    if (orientation === 'portrait') {
-        setDefaultHeight(editorContainer);
-    } else {
-        setDefaultWidth(editorContainer);
+    // Set editor size based on orientation (full modes fill the container)
+    if (!mobileLayout.startsWith('full-')) {
+        if (orientation === 'portrait') {
+            setDefaultHeight(editorContainer);
+        } else {
+            setDefaultWidth(editorContainer);
+        }
     }
 
-    // Show SVG or XML based on mobile layout setting
-    if (mobileLayout === 'xml') {
-        svgOutputContainer.classList.add('minimized');
-        textOutputContainer.classList.add('maximized');
-    } else {
-        svgOutputContainer.classList.add('maximized');
-        textOutputContainer.classList.add('minimized');
+    switch (mobileLayout) {
+        case 'xml':
+            svgOutputContainer.classList.add('minimized');
+            textOutputContainer.classList.add('maximized');
+            break;
+        case 'full-editor':
+            outputContainer.classList.add('minimized');
+            mainSplit.classList.add('minimized');
+            break;
+        case 'full-svg':
+            editorContainer.classList.add('minimized');
+            textOutputContainer.classList.add('minimized');
+            mainSplit.classList.add('minimized');
+            break;
+        default:
+            svgOutputContainer.classList.add('maximized');
+            textOutputContainer.classList.add('minimized');
     }
 
     // Trigger update callback

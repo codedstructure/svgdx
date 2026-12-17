@@ -16,6 +16,7 @@ import { getCleanSvgText } from './modules/svg-text.js';
 import { initToolbar } from './modules/toolbar.js';
 import { initSlider, updateSlider } from './modules/slider.js';
 import {
+    container,
     editorContainer,
     outputContainer,
     svgOutputContainer,
@@ -170,6 +171,8 @@ function init() {
         update();
     });
     initLayout(state, () => update());
+    // Layout is resolved; reveal the previously hidden container (deferred to reduce CLS)
+    container.classList.add('ready');
     initViewport(state, () => update());
     initSplitters();
     initStatusbar(editor);

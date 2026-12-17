@@ -8,6 +8,8 @@ const ICON_PATHS = Object.freeze({
     layoutVerticalText: 'M8 0v16M1 2h3M1 3.5h3.5M2 5h3.5M2 6.5h5M1 8h3M1 9.5h5M1 11h4M11 3h2v2h-2zM12 5v3M8 8h8M10 10h3m-3 1.5h4m-4 1.5h3m-3 1.5h4',
     layoutHorizontal: 'M0 8h16 M1 1h3M1 2.5h5M2 4h7M2 5.5h5M1 7h4M6 12v-1h-2v2h2v-1h4v-1h2v2h-2v-1',
     layoutHorizontalText: 'M0 8h16 M1 1h3M1 2.5h5M2 4h7M2 5.5h5M1 7h4M6 12v-1h-2v2h2v-1h2M8 8v8M10 10h3m-3 1.5h4m-4 1.5h3m-3 1.5h4',
+    layoutVerticalXml: 'M8 0v16M1 2h3M1 3.5h3.5M2 5h3.5M2 6.5h5M1 8h3M1 9.5h5M1 11h4M10 3h3m-3 1.5h4m-4 1.5h3m-3 1.5h4m-4 1.5h3m-3 1.5h4',
+    layoutHorizontalXml: 'M0 8h16M1 1h3M1 2.5h5M2 4h7M2 5.5h5M1 7h4M3 10h3m-3 1.5h5m-5 1.5h4m-4 1.5h6',
     layoutFullEditor: 'M2 3h5M2 4.5h8M2 6h6M2 7.5h9M2 9h4M2 10.5h8M2 12h6M2 13.5h9',
     layoutFullSvg: 'M3 3h4v3h-4zM5 6v4h3M8 8h5v4h-5z',
 });
@@ -84,18 +86,52 @@ const DESKTOP_LAYOUT_ROWS = [
     }
 ];
 
-const MOBILE_LAYOUT_BUTTONS = [
+const MOBILE_LAYOUT_ROWS = [
     {
-        id: 'mobile-layout-svg',
-        text: 'SVG output',
-        info: 'Show the SVG output',
-        dataset: { mobileLayoutSelection: 'svg' }
+        label: 'Split',
+        actions: [
+            {
+                id: 'mobile-layout-svg',
+                icon: { vertical: 'layoutVertical', horizontal: 'layoutHorizontal' },
+                title: 'Editor and SVG output',
+                ariaLabel: 'Editor and SVG output',
+                info: 'Show the editor with the SVG output',
+                classNames: ['popup-layout-action'],
+                dataset: { mobileLayoutSelection: 'svg' }
+            },
+            {
+                id: 'mobile-layout-xml',
+                icon: { vertical: 'layoutVerticalXml', horizontal: 'layoutHorizontalXml' },
+                title: 'Editor and XML output',
+                ariaLabel: 'Editor and XML output',
+                info: 'Show the editor with the XML output',
+                classNames: ['popup-layout-action'],
+                dataset: { mobileLayoutSelection: 'xml' }
+            }
+        ]
     },
     {
-        id: 'mobile-layout-xml',
-        text: 'XML output',
-        info: 'Show the XML output',
-        dataset: { mobileLayoutSelection: 'xml' }
+        label: 'Full',
+        actions: [
+            {
+                id: 'mobile-layout-full-editor',
+                icon: 'layoutFullEditor',
+                title: 'Full text editor',
+                ariaLabel: 'Full text editor',
+                info: 'Show only the text editor',
+                classNames: ['popup-layout-action'],
+                dataset: { mobileLayoutSelection: 'full-editor' }
+            },
+            {
+                id: 'mobile-layout-full-svg',
+                icon: 'layoutFullSvg',
+                title: 'Full SVG output',
+                ariaLabel: 'Full SVG output',
+                info: 'Show only the SVG output',
+                classNames: ['popup-layout-action'],
+                dataset: { mobileLayoutSelection: 'full-svg' }
+            }
+        ]
     }
 ];
 
@@ -186,10 +222,13 @@ function getOutputRows() {
     ];
 }
 
-function createSvgIcon(iconName) {
+function createSvgIcon(iconName, className) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('aria-hidden', 'true');
+    if (className) {
+        svg.classList.add(className);
+    }
 
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', ICON_PATHS[iconName]);
@@ -224,7 +263,15 @@ function createIconButton(definition) {
         }
     }
 
-    button.appendChild(createSvgIcon(definition.icon));
+    if (typeof definition.icon === 'string') {
+        button.appendChild(createSvgIcon(definition.icon));
+    } else {
+        // Orientation-dependent icons; CSS shows the one matching the layout
+        button.append(
+            createSvgIcon(definition.icon.vertical, 'icon-vertical'),
+            createSvgIcon(definition.icon.horizontal, 'icon-horizontal')
+        );
+    }
     return button;
 }
 
@@ -246,40 +293,15 @@ function createRow(rowDefinition) {
     return row;
 }
 
-function createTextButton(definition) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'popup-button';
-    button.id = definition.id;
-    button.textContent = definition.text;
-
-    if (definition.info) {
-        button.dataset.info = definition.info;
-    }
-    if (definition.dataset) {
-        for (const [key, value] of Object.entries(definition.dataset)) {
-            button.dataset[key] = value;
-        }
-    }
-
-    return button;
-}
-
 function populateRowMenu(containerId, rows) {
     const popup = document.querySelector(`#${containerId} .popup-buttons`);
     popup.classList.add('popup-menu');
     popup.replaceChildren(...rows.map(createRow));
 }
 
-function populateTextMenu(containerId, definitions) {
-    const popup = document.querySelector(`#${containerId} .popup-buttons`);
-    popup.classList.remove('popup-menu');
-    popup.replaceChildren(...definitions.map(createTextButton));
-}
-
 export function initPopupMenus() {
     populateRowMenu('layout-popup', DESKTOP_LAYOUT_ROWS);
-    populateTextMenu('mobile-layout-popup', MOBILE_LAYOUT_BUTTONS);
+    populateRowMenu('mobile-layout-popup', MOBILE_LAYOUT_ROWS);
     populateRowMenu('input-popup', INPUT_ROWS);
     populateRowMenu('output-popup', getOutputRows());
 }

@@ -23,7 +23,7 @@ export const PNG_RESOLUTIONS = [2048, 1024, 512, 128];
 
 // Mobile layout settings
 export const MOBILE_BREAKPOINT = 768;
-export const VALID_MOBILE_LAYOUTS = ['svg', 'xml'];
+export const VALID_MOBILE_LAYOUTS = ['svg', 'xml', 'full-editor', 'full-svg'];
 export const DEFAULT_MOBILE_LAYOUT = 'svg';
 
 // Slider defaults

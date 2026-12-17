@@ -20,6 +20,11 @@ body {
     padding: 10px;
 }
 
+/* Hidden (but still laid out) until JS has applied the saved/responsive layout */
+.container:not(.ready) {
+    visibility: hidden;
+}
+
 .container[data-layout="vertical"] {
     flex-direction: row;
 }
@@ -69,6 +74,7 @@ body {
 #editor-container,
 #svg-output,
 #text-output {
+    box-sizing: border-box;
     margin: 0;
     height: 100%;
     width: 100%;
@@ -491,6 +497,14 @@ button[data-checked="true"]:active {
     width: 32px;
     height: 32px;
     pointer-events: none;
+}
+/* Orientation-dependent icons follow the container's layout orientation */
+.popup-menu-button .icon-horizontal,
+body:has(.container[data-layout="horizontal"]) .popup-menu-button .icon-vertical {
+    display: none;
+}
+body:has(.container[data-layout="horizontal"]) .popup-menu-button .icon-horizontal {
+    display: inline;
 }
 .popup-menu-button svg * {
     fill: none;
