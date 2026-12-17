@@ -7,11 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Added: initial (experimental!) support for a custom `html` element that
-  expands to a `foreignObject` containing an `xhtml`-namespaced `<div>`
-  element. This is only supported in some applications (notably web browsers),
-  but is useful for adding wrapped text; see the [html.xml](examples/html.xml)
-  example.
+- Added: initial (experimental!) support for custom `html` elements and
+  attributes that expand to a `foreignObject` containing an `xhtml`-namespaced
+  `<div>` element. This is only supported in some applications (notably web
+  browsers), but is useful for adding wrapped text; the `html` attribute may be
+  used in similar contexts to the `text` and `md` attributes. See the
+  [html.xml](examples/html.xml) example.
 
 - Added: improved support for `foreignObject` elements, including layout.
 

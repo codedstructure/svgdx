@@ -1,6 +1,7 @@
 use super::SvgElement;
 use crate::context::{ElementMap, TransformerContext};
-use crate::document::{EventKind, OutputList};
+use crate::document::{EventKind, InputList, OutputList};
+use crate::elements::text::position_relative_box;
 use crate::errors::Result;
 use crate::style::ContextTheme;
 use crate::transform::EventGen;
@@ -64,31 +65,73 @@ impl EventGen for ForeignObject<'_> {
 ///
 /// All attributes of `<html>` (layout, `id`, etc.) apply to the `<foreignObject>`
 /// except `style`, which (mostly!) applies to the `<div>`.
+///
+/// As for `<text>`, a `rel` attribute positions the element relative to another
+/// element (see [`position_relative_box`]). The same layout is used when an
+/// `html` attribute is present on another element, which generates an
+/// `<html rel="...">` following that element.
 #[derive(Debug, Clone)]
 pub struct HtmlElement<'a>(pub &'a SvgElement);
 
 impl HtmlElement<'_> {
     /// Styles for the `<div>`, in increasing order of priority: fixed styles;
-    /// theme styles; the `style` attribute of the source `<html>` element.
-    fn div_styles(user: &StyleMap, theme: &ContextTheme) -> StyleMap {
-        StyleMap::from(vec![
+    /// content alignment (if any); theme styles; the `style` attribute of the
+    /// source `<html>` element.
+    fn div_styles(user: &StyleMap, theme: &ContextTheme, align: Option<&str>) -> StyleMap {
+        let mut styles = StyleMap::from(vec![
             // styles to fill the `<foreignObject>`
             ("width".to_string(), "100%".to_string()),
             ("height".to_string(), "100%".to_string()),
             ("box-sizing".to_string(), "border-box".to_string()),
-            // for readability; can be overridden by user styles
-            ("padding".to_string(), "2px".to_string()),
-        ])
-        .override_with(&theme.html_styles())
-        .override_with(user)
+        ]);
+        if let Some(loc) = align {
+            // A flex container allows vertical alignment; the content then needs
+            // to be within a single inner `<div>` to remain as normal inline flow
+            // (otherwise each text run and child element would be a flex item).
+            let vertical = if loc.contains('t') {
+                "flex-start"
+            } else if loc.contains('b') {
+                "flex-end"
+            } else {
+                "center"
+            };
+            let horizontal = if loc.contains('l') {
+                "left"
+            } else if loc.contains('r') {
+                "right"
+            } else {
+                "center"
+            };
+            styles.insert("display", "flex".to_string());
+            styles.insert("flex-direction", "column".to_string());
+            styles.insert("justify-content", vertical.to_string());
+            styles.insert("text-align", horizontal.to_string());
+        }
+        styles
+            .override_with(&theme.html_styles())
+            .override_with(user)
     }
 }
 
 impl EventGen for HtmlElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
-        const XHTML_NS: &str = "http://www.w3.org/1999/xhtml";
+        let content = self.0.inner_events(context);
+        Self::render_html(self.0.clone(), None, content, context)
+    }
+}
 
-        let mut e = self.0.clone();
+impl HtmlElement<'_> {
+    /// Render an `html` element `e` with the given content. If `ref_element`
+    /// is provided the output is positioned relative to it, as if `e` had a
+    /// `rel` attribute referencing it; `e` is then generated from another
+    /// element, and is not registered as an element in its own right.
+    pub fn render_html(
+        mut e: SvgElement,
+        ref_element: Option<&SvgElement>,
+        content: Option<InputList>,
+        context: &mut TransformerContext,
+    ) -> Result<OutputList> {
+        const XHTML_NS: &str = "http://www.w3.org/1999/xhtml";
 
         // styles are handled differently to most attrs, so can't just pop_attr() it.
         let mut user_styles = e.get_styles().clone();
@@ -104,9 +147,12 @@ impl EventGen for HtmlElement<'_> {
 
         // convert `html` element to `foreignObject`
         e.set_name("foreignObject");
+        let align = position_relative_box(&mut e, ref_element, context)?;
         e.finalize_layout(context)?;
 
-        context.update_element(&e);
+        if ref_element.is_none() {
+            context.update_element(&e);
+        }
         let bbox = context.get_element_bbox(&e)?;
 
         // create inner div for content with user styles and xhtml namespace
@@ -114,12 +160,19 @@ impl EventGen for HtmlElement<'_> {
         div.set_styles(Self::div_styles(
             &user_styles,
             &ContextTheme::from_context(context),
+            align.as_deref(),
         ));
 
         let mut inner = OutputList::new();
         inner.push(EventKind::Start(div.into()));
-        if let Some(content) = self.0.inner_events(context) {
+        if align.is_some() {
+            inner.push(EventKind::Start(SvgElement::new("div", &[]).into()));
+        }
+        if let Some(content) = content {
             inner.extend(OutputList::from(content).iter());
+        }
+        if align.is_some() {
+            inner.push(EventKind::End("div".to_string()));
         }
         inner.push(EventKind::End("div".to_string()));
 

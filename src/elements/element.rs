@@ -81,8 +81,10 @@ impl EventGen for OtherElement<'_> {
             e.set_attr("href", &format!("#{id}"));
         }
 
+        let html = e.take_html_element()?;
+
         let inner = e.inner_event_list(context)?;
-        let output = e.render(inner, context)?;
+        let mut output = e.render(inner, context)?;
 
         if self.0.name == "point" {
             // point elements don't contribute to parent bounding box,
@@ -91,6 +93,12 @@ impl EventGen for OtherElement<'_> {
             bb = None;
         }
         context.extend_bbox(bb);
+
+        if let Some((html, content)) = html {
+            output.extend(HtmlElement::render_html(html, Some(&e), Some(content), context)?.iter());
+            // generating the html element repositioned 'current element'
+            context.update_element(&e);
+        }
         Ok(output)
     }
 }
@@ -558,6 +566,47 @@ impl SvgElement {
         }
 
         Ok(events)
+    }
+
+    /// Remove any `html` attribute, returning an equivalent `html` element
+    /// (with any associated content) to be generated relative to this one.
+    ///
+    /// The `text-*` positioning attributes are shared with any `text` attribute
+    /// (so are only removed here when there is no text to use them); `html-style`
+    /// is the `style` of the generated element.
+    fn take_html_element(&mut self) -> Result<Option<(SvgElement, InputList)>> {
+        let Some(html) = self.pop_attr("html") else {
+            return Ok(None);
+        };
+        let content: InputList = html.parse()?;
+        let mut el = SvgElement::new("html", &[]);
+        el.order_index = self.order_index.clone();
+        el.src_line = self.src_line;
+
+        let shared = self.has_attr("text") || self.has_attr("md");
+        for attr in ["text-loc", "text-dx", "text-dy", "text-dxy", "text-offset"] {
+            let value = if shared {
+                self.get_attr(attr).map(str::to_owned)
+            } else {
+                self.pop_attr(attr)
+            };
+            if let Some(value) = value {
+                el.set_attr(attr, &value);
+            }
+        }
+        for class in ["d-text-inside", "d-text-outside"] {
+            if if shared {
+                self.has_class(class)
+            } else {
+                self.pop_class(class)
+            } {
+                el.add_class(class);
+            }
+        }
+        if let Some(style) = self.pop_attr("html-style") {
+            el.set_style_from(&style);
+        }
+        Ok(Some((el, content)))
     }
 
     pub fn set_indent(&mut self, indent: usize) {

@@ -44,7 +44,7 @@ fn apply_defaults(el: SvgElement, context: &mut TransformerContext) -> SvgElemen
 /// retaining any inner elements (e.g. `<title>`)
 fn inner_text_to_attr(el: SvgElement, context: &TransformerContext) -> SvgElement {
     let mut next = el;
-    if next.has_attr("text") || next.has_attr("md") {
+    if next.has_attr("text") || next.has_attr("md") || next.has_attr("html") {
         return next;
     }
     // Avoid coercing e.g. <description> or <title> elements.

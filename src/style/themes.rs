@@ -234,12 +234,9 @@ impl ContextTheme {
         }
         // As for SVG text, the text colour is the self stroke.
         styles.insert("color", self.stroke.clone());
-        // TODO: decide whether border / padding / background should be defaults...
+        // TODO: decide whether background should be a default...
         styles.insert("background", self.fill.clone());
-        styles.insert(
-            "border",
-            format!("{}px solid {}", self.stroke_width, self.stroke),
-        );
+        styles.insert("padding", format!("{}px", fstr(self.font_size / 2.)));
         styles
     }
 }

@@ -84,3 +84,136 @@ fn test_html_relative_layout() {
         r#"<foreignObject x="15" y="-5" width="20" height="20">"#
     );
 }
+
+#[test]
+fn test_html_rel_fills_reference() {
+    let input = r##"
+<svg>
+  <config border="0"/>
+  <rect id="r" xy="10 20" wh="100 50"/>
+  <html rel="#r">hi</html>
+</svg>"##;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(
+        output,
+        r#"<foreignObject x="10" y="20" width="100" height="50">"#
+    );
+    assert!(!output.contains("rel="));
+}
+
+#[test]
+fn test_html_rel_text_loc() {
+    // rect is 'inside' by default: box top-left is at the rect's top-left + offset
+    let input = r##"
+<svg>
+  <config border="0"/>
+  <rect id="r" xy="10 20" wh="100 50"/>
+  <html rel="#r" text-loc="tl" wh="20 10">a</html>
+  <html rel="#r" text-loc="tl" wh="20 10" class="d-text-outside">b</html>
+  <html rel="#r" text-loc="b" wh="20 10" text-dy="3">c</html>
+</svg>"##;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(
+        output,
+        r#"<foreignObject x="11" y="21" width="20" height="10">"#
+    );
+    // outside: box touches point from the opposite side
+    assert_contains!(
+        output,
+        r#"<foreignObject x="-11" y="9" width="20" height="10">"#
+    );
+    assert_contains!(
+        output,
+        r#"<foreignObject x="50" y="62" width="20" height="10">"#
+    );
+    assert!(!output.contains("text-loc"));
+}
+
+#[test]
+fn test_html_rel_nonexistent() {
+    let input = r##"<html rel="#nope" wh="10">x</html>"##;
+    assert!(transform_str_default(input).is_err());
+}
+
+#[test]
+fn test_html_attr() {
+    let input = r##"
+<svg>
+  <config border="0"/>
+  <rect id="r" xy="10 20" wh="100 50" html="a &lt;b&gt;bold&lt;/b&gt;" html-style="color: red"/>
+  <rect xy="^|h 5" wh="10"/>
+</svg>"##;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(
+        output,
+        r#"<rect id="r" x="10" y="20" width="100" height="50"/>"#
+    );
+    assert_contains!(
+        output,
+        r#"<foreignObject x="10" y="20" width="100" height="50">"#
+    );
+    assert_contains!(output, "color: red;");
+    assert_contains!(output, "<div>a <b>bold</b></div></div></foreignObject>");
+    // `^` still refers to the rect, not the generated html
+    assert_contains!(output, r#"<rect x="115" y="40" width="10" height="10"/>"#);
+}
+
+#[test]
+fn test_html_attr_with_text_loc() {
+    let input = r##"
+<svg>
+  <config border="0"/>
+  <rect xy="0" wh="100 50" text="label" html="x" text-loc="t"/>
+</svg>"##;
+    let output = transform_str_default(input).unwrap();
+    // shared text-loc used by text too, so still present for the text
+    assert_contains!(output, r#"class="d-text d-text-top""#);
+    assert_contains!(output, "<foreignObject");
+}
+
+#[test]
+fn test_html_default_style() {
+    let input = r#"<html wh="30">x</html>"#;
+    let output = transform_str_default(input).unwrap();
+    // no border; padding is half the font-size; no alignment by default
+    assert!(!output.contains("border:"));
+    assert_contains!(output, "font-size: 3px;");
+    assert_contains!(output, "padding: 1.5px;");
+    assert!(!output.contains("flex"));
+}
+
+#[test]
+fn test_html_text_loc_alignment() {
+    // standalone: text-loc only affects content alignment
+    let output = transform_str_default(r#"<html wh="30" text-loc="br">x</html>"#).unwrap();
+    assert_contains!(
+        output,
+        "display: flex; flex-direction: column; justify-content: flex-end; text-align: right;"
+    );
+    assert!(!output.contains("text-loc"));
+
+    // relative: centered by default
+    let input = r##"
+<rect id="r" wh="40 20"/>
+<html rel="#r">x</html>
+<html rel="#r" text-loc="t">y</html>
+"##;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(output, "justify-content: center; text-align: center;");
+    assert_contains!(output, "justify-content: flex-start; text-align: center;");
+}
+
+#[test]
+fn test_html_outside_alignment() {
+    // box above the rect, so content is aligned towards the rect
+    let input = r##"
+<rect id="r" xy="10 20" wh="40 20"/>
+<html rel="#r" wh="20 10" text-loc="t" class="d-text-outside">x</html>
+"##;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(
+        output,
+        r#"<foreignObject x="20" y="9" width="20" height="10">"#
+    );
+    assert_contains!(output, "justify-content: flex-end; text-align: center;");
+}
