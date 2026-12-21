@@ -3,7 +3,8 @@ use super::preprocess::preprocess_dpoints;
 use super::{
     ConfigElement, ConnectorType, Container, DefaultsElement, ForElement, ForeignObject,
     GradientElement, GroupElement, HtmlElement, IfElement, LoopElement, ReuseElement, SpecsElement,
-    ThemesElement, VarElement, is_connector, is_container_element, process_text_attr,
+    SvgSvgElement, ThemesElement, VarElement, is_connector, is_container_element,
+    process_text_attr,
 };
 use crate::context::{ContextView, ElementMap, TransformerContext};
 use crate::document::{EventKind, InputList, OutputList, Spacing};
@@ -34,6 +35,7 @@ impl EventGen for SvgElement {
                 "for" => ForElement(self).generate_events(context),
                 "foreignObject" => ForeignObject(self).generate_events(context),
                 "html" => HtmlElement(self).generate_events(context),
+                "svg" => SvgSvgElement(self).generate_events(context),
                 "g" | "symbol" => GroupElement(self).generate_events(context),
                 "linearGradient" | "radialGradient" => {
                     GradientElement(self).generate_events(context)

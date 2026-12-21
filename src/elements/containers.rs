@@ -14,12 +14,6 @@ pub struct Container<'a>(pub &'a SvgElement);
 
 impl EventGen for Container<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
-        // Special case <svg> elements with an xmlns attribute - passed through
-        // transparently, with no bbox calculation.
-        if self.0.name() == "svg" && self.0.get_attr("xmlns").is_some() {
-            return Ok(self.0.all_events(context).into());
-        }
-
         let inner = self.0.inner_event_list(context)?;
         let mut new_el = self.0.clone();
         if new_el.name() == "defs" {
@@ -49,6 +43,73 @@ impl EventGen for ForeignObject<'_> {
         let inner = self.0.inner_events(context).map(OutputList::from);
         let output = e.render(inner, context)?;
         context.extend_bbox(bbox);
+        Ok(output)
+    }
+}
+
+/// `<svg>` elements. Named `SvgSvgElement` for now to avoid confusion with
+/// `SvgElement`, which represents any element in an svgdx document.
+///
+/// The presence of an `xmlns` attribute distinguishes 'real' SVG from svgdx;
+/// content of real SVG is passed through unprocessed, otherwise it is processed.
+///
+/// - A root `<svg>` with `xmlns` is passed through as-is, with no layout.
+/// - A root `<svg>` without `xmlns` is an svgdx container.
+/// - Any other (inner) `<svg>` is analogous to `foreignObject`: it has rect-like
+///   layout semantics based on its own size/position attributes (and so can be
+///   positioned relative to other elements), and its outer rectangle (if it has
+///   one) is what contributes to the parent bbox, rather than any content.
+///   This allows SVG from other sources to be included in a document as-is.
+#[derive(Debug, Clone)]
+pub struct SvgSvgElement<'a>(pub &'a SvgElement);
+
+impl EventGen for SvgSvgElement<'_> {
+    fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
+        let real_svg = self.0.has_attr("xmlns");
+        if context.is_root_element() {
+            if real_svg {
+                return Ok(self.0.all_events(context).into());
+            }
+            return Container(self.0).generate_events(context);
+        }
+
+        let mut e = self.0.clone();
+
+        // Sizes with units (e.g. `20cm`) or percentages can't be handled by layout;
+        // hide them with a placeholder and restore afterwards. Such an element
+        // has no bbox of its own.
+        let mut unparseable = Vec::new();
+        for key in ["width", "height"] {
+            if e.get_num_attr(key).is_err() {
+                // safety: get_num_attr() only errors if the attr is present
+                unparseable.push((key, e.pop_attr(key).expect("attr present")));
+                e.set_attr(key, "0");
+            }
+        }
+        let layout_result = e.finalize_layout(context);
+        for (key, value) in &unparseable {
+            e.set_attr(key, value);
+        }
+        layout_result?;
+
+        context.update_element(&e);
+        let bbox = if unparseable.is_empty() {
+            context.get_element_bbox(&e)?
+        } else {
+            None
+        };
+
+        let inner = if real_svg {
+            self.0.inner_events(context).map(OutputList::from)
+        } else {
+            self.0.inner_event_list(context)?
+        };
+        let output = e.render(inner, context)?;
+        // Content of an inner svg is in its own coordinate system, so its
+        // outer rectangle replaces any content bbox.
+        if bbox.is_some() {
+            context.set_bbox(bbox);
+        }
         Ok(output)
     }
 }

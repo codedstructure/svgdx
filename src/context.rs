@@ -379,6 +379,11 @@ impl TransformerContext {
         self.scope_stack.is_empty()
     }
 
+    /// True if the element currently being processed is not nested in any other element.
+    pub fn is_root_element(&self) -> bool {
+        self.scope_stack.len() == 1
+    }
+
     pub fn update_element(&mut self, el: &SvgElement) {
         if let Some(id) = el.get_attr("id") {
             let id = eval_attr(id, self).unwrap_or(id.to_string());

@@ -161,11 +161,10 @@ pub fn process_events(
     if top_level {
         context.overall_bbox = Default::default();
     }
-    if is_real_svg(&input) {
-        if top_level {
-            // if this is the outermost SVG element, we mark the entire input as a 'real' SVG document
-            context.real_svg = true;
-        }
+    // A nested real SVG is handled as an element (see `SvgSvgElement`)
+    if top_level && is_real_svg(&input) {
+        // the outermost SVG element marks the entire input as a 'real' SVG document
+        context.real_svg = true;
         return Ok(input.into());
     }
     let mut output = OutputList::new();

@@ -13,7 +13,9 @@ mod special;
 mod text;
 
 use connector::{ConnectorType, is_connector};
-use containers::{Container, ForeignObject, GroupElement, HtmlElement, is_container_element};
+use containers::{
+    Container, ForeignObject, GroupElement, HtmlElement, SvgSvgElement, is_container_element,
+};
 use gradient::GradientElement;
 use loops::{ForElement, IfElement, LoopElement};
 use reuse::ReuseElement;
