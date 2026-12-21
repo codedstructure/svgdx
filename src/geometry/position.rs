@@ -186,6 +186,14 @@ impl Position {
                 // These don't need a full bbox, and are always set via transform in any case.
                 self.position_via_transform(element);
             }
+            ("foreignObject", bbox) => {
+                // HTML content only seems to render for positive x/y, so use transform.
+                if let Some(bbox) = bbox {
+                    element.set_num_attr("width", bbox.width());
+                    element.set_num_attr("height", bbox.height());
+                }
+                self.position_via_transform(element);
+            }
             ("use" | "point" | "text", _) => {
                 // These only have x & y attrs.
                 // TODO: should `length` be set to Some(0.) for these shape types
@@ -204,7 +212,7 @@ impl Position {
                     element.remove_attrs(&["dx", "dy"]);
                 }
             }
-            ("" | "rect" | "box" | "image" | "svg" | "foreignObject", Some(bbox)) => {
+            ("" | "rect" | "box" | "image" | "svg", Some(bbox)) => {
                 let width = bbox.width();
                 let height = bbox.height();
                 let (x1, y1) = bbox.xy1();
@@ -287,8 +295,11 @@ impl Position {
         // NOTE: don't try and use variables with these names!
         element.remove_attrs(&[
             "dx", "dy", "dw", "dh", "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "rx", "ry", "r",
-            "width", "height",
         ]);
+        // foreignObject is an exception; it needs its size in the rendered element
+        if element.name() != "foreignObject" {
+            element.remove_attrs(&["width", "height"]);
+        }
     }
 }
 

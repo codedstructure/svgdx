@@ -33,8 +33,8 @@ impl EventGen for Container<'_> {
 }
 
 /// ForeignObject elements have rect-like layout semantics based on their own
-/// size/position attributes; inner content is passed through as-is and does not
-/// affect the parent bbox.
+/// size/position attributes, though are positioned in the output by `transform`;
+/// inner content is passed through as-is and does not affect the parent bbox.
 #[derive(Debug, Clone)]
 pub struct ForeignObject<'a>(pub &'a SvgElement);
 

@@ -30,8 +30,30 @@ fn test_fo_relative_layout() {
     assert_contains!(output, r#"viewBox="0 -5 35 20""#);
     assert_contains!(
         output,
-        r#"<foreignObject x="15" y="-5" width="20" height="20"><i>x</i></foreignObject>"#
+        r#"<foreignObject width="20" height="20" transform="translate(15, -5)"><i>x</i></foreignObject>"#
     );
+}
+
+#[test]
+fn test_fo_position_by_transform() {
+    // x/y are replaced by a translation, applied inside any existing transform
+    let input = r##"
+<svg>
+  <config border="0"/>
+  <foreignObject id="a" x="-10" y="-20" width="30" height="20" transform="scale(2)">a</foreignObject>
+  <foreignObject x="-5" y="-6">no size</foreignObject>
+  <rect surround="#a"/>
+</svg>"##;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(
+        output,
+        r#"<foreignObject id="a" width="30" height="20" transform="scale(2) translate(-10, -20)">a</foreignObject>"#
+    );
+    assert_contains!(
+        output,
+        r#"<foreignObject transform="translate(-5, -6)">no size</foreignObject>"#
+    );
+    assert_contains!(output, r#"<rect x="-20" y="-40" width="60" height="40""#);
 }
 
 #[test]
@@ -81,7 +103,7 @@ fn test_html_relative_layout() {
     assert_contains!(output, r#"viewBox="0 -5 35 20""#);
     assert_contains!(
         output,
-        r#"<foreignObject x="15" y="-5" width="20" height="20">"#
+        r#"<foreignObject width="20" height="20" transform="translate(15, -5)">"#
     );
 }
 
@@ -96,7 +118,7 @@ fn test_html_rel_fills_reference() {
     let output = transform_str_default(input).unwrap();
     assert_contains!(
         output,
-        r#"<foreignObject x="10" y="20" width="100" height="50">"#
+        r#"<foreignObject width="100" height="50" transform="translate(10, 20)">"#
     );
     assert!(!output.contains("rel="));
 }
@@ -115,16 +137,16 @@ fn test_html_rel_text_loc() {
     let output = transform_str_default(input).unwrap();
     assert_contains!(
         output,
-        r#"<foreignObject x="11" y="21" width="20" height="10">"#
+        r#"<foreignObject width="20" height="10" transform="translate(11, 21)">"#
     );
     // outside: box touches point from the opposite side
     assert_contains!(
         output,
-        r#"<foreignObject x="-11" y="9" width="20" height="10">"#
+        r#"<foreignObject width="20" height="10" transform="translate(-11, 9)">"#
     );
     assert_contains!(
         output,
-        r#"<foreignObject x="50" y="62" width="20" height="10">"#
+        r#"<foreignObject width="20" height="10" transform="translate(50, 62)">"#
     );
     assert!(!output.contains("text-loc"));
 }
@@ -150,7 +172,7 @@ fn test_html_attr() {
     );
     assert_contains!(
         output,
-        r#"<foreignObject x="10" y="20" width="100" height="50">"#
+        r#"<foreignObject width="100" height="50" transform="translate(10, 20)">"#
     );
     assert_contains!(output, "color: red;");
     assert_contains!(output, "<div>a <b>bold</b></div></div></foreignObject>");
@@ -213,7 +235,7 @@ fn test_html_outside_alignment() {
     let output = transform_str_default(input).unwrap();
     assert_contains!(
         output,
-        r#"<foreignObject x="20" y="9" width="20" height="10">"#
+        r#"<foreignObject width="20" height="10" transform="translate(20, 9)">"#
     );
     assert_contains!(output, "justify-content: flex-end; text-align: center;");
 }

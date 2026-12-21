@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [html.xml](examples/html.xml) example.
 
 - Added: improved support for `foreignObject` elements, including layout.
+  NOTE: these are positioned using `transform` rather than `x`/`y` attrs, as
+  `svgdx` relative positioning can place objects at arbitrary positions and
+  HTML content seems to render incorrectly with negative positions.
 
 - Changed: including the stdlib is now opt-out; the `--stdlib` flag has been
   removed and a `--no-stdlib` flag has been added.
