@@ -9,7 +9,7 @@ use super::expression::{
     extract_expr, extract_var, tokenize, valid_symbol,
 };
 use crate::context::{ContextView, ElementMap, VariableMap};
-use crate::elements::SvgElement;
+use crate::elements::Element;
 use crate::errors::{Error, Result};
 use crate::geometry::BoundingBox;
 use crate::types::ElRef;
@@ -46,13 +46,13 @@ impl TestContext {
 }
 
 impl ElementMap for TestContext {
-    fn set_current_element(&mut self, _el: &SvgElement) {}
+    fn set_current_element(&mut self, _el: &Element) {}
 
-    fn get_element(&self, _elref: &ElRef) -> Option<&SvgElement> {
+    fn get_element(&self, _elref: &ElRef) -> Option<&Element> {
         None
     }
 
-    fn get_element_bbox(&self, el: &SvgElement) -> Result<Option<BoundingBox>> {
+    fn get_element_bbox(&self, el: &Element) -> Result<Option<BoundingBox>> {
         el.bbox()
     }
 }
@@ -203,7 +203,7 @@ fn test_eval_local_vars() {
     // Check attributes as locals; this would be something like the attributes
     // of a surrounding <g> element, which can be referenced by child elements.
     ctx.with_element_scope(
-        &SvgElement::new(
+        &Element::new(
             "g",
             &[
                 ("width".to_string(), "3".to_string()),
@@ -216,7 +216,7 @@ fn test_eval_local_vars() {
             // push another element - the actual 'current' element containing this attribute.
             // This is skipped in variable lookup, so needed so the previous ('<g>') element
             // is used.
-            ctx.with_element_scope(&SvgElement::new("rect", &[]), |ctx| {
+            ctx.with_element_scope(&Element::new("rect", &[]), |ctx| {
                 assert_eq!(
                     eval_vars("$this_year: $width.$one$height", ctx),
                     "2024: 3.14"
@@ -236,15 +236,15 @@ fn test_eval_local_vars() {
     // Check multiple levels of override. Note that the innermost element's attributes
     // are skipped when evaluating variables.
     ctx.with_element_scope(
-        &SvgElement::new("g", &[("level".to_string(), "1".to_string())]),
+        &Element::new("g", &[("level".to_string(), "1".to_string())]),
         |ctx| {
             ctx.with_element_scope(
-                &SvgElement::new("g", &[("level".to_string(), "2".to_string())]),
+                &Element::new("g", &[("level".to_string(), "2".to_string())]),
                 |ctx| {
                     ctx.with_element_scope(
-                        &SvgElement::new("g", &[("level".to_string(), "3".to_string())]),
+                        &Element::new("g", &[("level".to_string(), "3".to_string())]),
                         |ctx| {
-                            ctx.with_element_scope(&SvgElement::new("rect", &[]), |ctx| {
+                            ctx.with_element_scope(&Element::new("rect", &[]), |ctx| {
                                 assert_eq!(eval_vars("$level", ctx), "3");
                                 Ok(())
                             })

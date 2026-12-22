@@ -1,5 +1,5 @@
 use crate::context::ElementMap;
-use crate::elements::SvgElement;
+use crate::elements::Element;
 use crate::elements::line_offset::get_point_along_linelike_el;
 use crate::errors::{Error, Result};
 use crate::geometry::{ElementLoc, LocSpec};
@@ -34,8 +34,8 @@ fn get_text_value(text_value: &str) -> String {
 }
 
 fn get_text_position(
-    element: &mut SvgElement,
-    ref_element: Option<&SvgElement>,
+    element: &mut Element,
+    ref_element: Option<&Element>,
     ctx: &impl ElementMap,
 ) -> Result<(f32, f32, bool, ElementLoc, Vec<String>)> {
     let mut t_dx = 0.;
@@ -142,7 +142,7 @@ fn get_text_position(
     Ok((tdx, tdy, outside, text_anchor, text_classes))
 }
 
-fn resolve_rel(ref_str: &str, ctx: &impl ElementMap) -> Result<SvgElement> {
+fn resolve_rel(ref_str: &str, ctx: &impl ElementMap) -> Result<Element> {
     let elref: ElRef = ref_str.parse()?;
     Ok(ctx
         .get_element(&elref)
@@ -194,8 +194,8 @@ fn box_loc_name(ls: LocSpec, flip: bool) -> String {
 /// within the element, if one applies: always for relative elements (default
 /// `c`, as for text), otherwise only if `text-loc` is given.
 pub fn position_relative_box(
-    element: &mut SvgElement,
-    ref_element: Option<&SvgElement>,
+    element: &mut Element,
+    ref_element: Option<&Element>,
     ctx: &impl ElementMap,
 ) -> Result<Option<String>> {
     let resolved;
@@ -242,9 +242,9 @@ pub fn position_relative_box(
 }
 
 pub fn process_text_attr(
-    element: &SvgElement,
+    element: &Element,
     ctx: &impl ElementMap,
-) -> Result<(SvgElement, Vec<SvgElement>)> {
+) -> Result<(Element, Vec<Element>)> {
     // Different conversions from line count to first-line offset based on whether
     // top, center, or bottom justification.
     const WRAP_DOWN: fn(usize, f32) -> f32 = |_count, _spacing| 0.;
@@ -345,7 +345,7 @@ pub fn process_text_attr(
     let mut text_elem = if orig_elem.name() == "text" {
         orig_elem.clone()
     } else {
-        SvgElement::new("text", &[])
+        Element::new("text", &[])
     };
     text_elem.set_attr("x", &x_str);
     text_elem.set_attr("y", &y_str);
@@ -466,7 +466,7 @@ pub fn process_text_attr(
             (_, _, _) => WRAP_MID,
         };
 
-        let mut tspan_elem = SvgElement::new("tspan", &[]);
+        let mut tspan_elem = Element::new("tspan", &[]);
         if let Some(ref style) = text_style {
             tspan_elem.set_style_from(style);
         }

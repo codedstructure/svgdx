@@ -1,4 +1,4 @@
-use super::SvgElement;
+use super::Element;
 use crate::context::TransformerContext;
 use crate::document::OutputList;
 use crate::errors::{Error, Result};
@@ -19,10 +19,10 @@ struct LoopDef {
     loop_spec: Option<(String, String, String)>,
 }
 
-impl TryFrom<&SvgElement> for LoopDef {
+impl TryFrom<&Element> for LoopDef {
     type Error = Error;
 
-    fn try_from(element: &SvgElement) -> Result<Self> {
+    fn try_from(element: &Element) -> Result<Self> {
         if element.name() != "loop" {
             return Err(Error::InternalLogic(
                 "LoopType can only be created from a loop element".to_string(),
@@ -59,7 +59,7 @@ impl TryFrom<&SvgElement> for LoopDef {
 }
 
 #[derive(Debug, Clone)]
-pub struct LoopElement<'a>(pub &'a SvgElement);
+pub struct LoopElement<'a>(pub &'a Element);
 
 impl EventGen for LoopElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
@@ -121,10 +121,10 @@ struct ForDef {
     data: String,
 }
 
-impl TryFrom<&SvgElement> for ForDef {
+impl TryFrom<&Element> for ForDef {
     type Error = Error;
 
-    fn try_from(element: &SvgElement) -> Result<Self> {
+    fn try_from(element: &Element) -> Result<Self> {
         let var_name = element
             .get_attr("var")
             .ok_or_else(|| Error::MissingAttr("var".to_string()))?;
@@ -144,7 +144,7 @@ impl TryFrom<&SvgElement> for ForDef {
 }
 
 #[derive(Debug, Clone)]
-pub struct ForElement<'a>(pub &'a SvgElement);
+pub struct ForElement<'a>(pub &'a Element);
 
 impl EventGen for ForElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
@@ -173,7 +173,7 @@ impl EventGen for ForElement<'_> {
 }
 
 #[derive(Debug, Clone)]
-pub struct IfElement<'a>(pub &'a SvgElement);
+pub struct IfElement<'a>(pub &'a Element);
 
 impl EventGen for IfElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {

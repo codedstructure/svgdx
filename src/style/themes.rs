@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 use crate::builtin::themes_source;
 use crate::context::{TransformerContext, VariableMap};
 use crate::document::{EventKind, InputEvent, InputList};
-use crate::elements::{SvgElement, apply_theme_var};
+use crate::elements::{Element, apply_theme_var};
 use crate::errors::{Error, Result};
 use crate::types::StyleMap;
 use crate::utils::fstr;
@@ -118,7 +118,7 @@ impl ThemeDef {
             }
             vars.push((format!("_theme_{}", key.replace('-', "_")), value.clone()));
         }
-        apply_theme_var(&SvgElement::new("var", &vars), context)
+        apply_theme_var(&Element::new("var", &vars), context)
     }
 }
 

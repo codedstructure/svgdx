@@ -6,7 +6,7 @@ use rand_pcg::Pcg32;
 use super::syntax::{PathSyntax, SvgPathSyntax};
 use crate::Result;
 use crate::context::ContextView;
-use crate::elements::SvgElement;
+use crate::elements::Element;
 use crate::geometry::BoundingBox;
 use crate::types::VarName;
 use crate::utils::fstr;
@@ -54,17 +54,17 @@ pub(super) struct PathEvalContext<'a, C: ContextView> {
 }
 
 impl<C: ContextView> crate::context::ElementMap for PathEvalContext<'_, C> {
-    fn set_current_element(&mut self, _el: &SvgElement) {}
+    fn set_current_element(&mut self, _el: &Element) {}
 
-    fn get_element(&self, elref: &crate::types::ElRef) -> Option<&SvgElement> {
+    fn get_element(&self, elref: &crate::types::ElRef) -> Option<&Element> {
         self.base.get_element(elref)
     }
 
-    fn get_element_bbox(&self, el: &SvgElement) -> Result<Option<BoundingBox>> {
+    fn get_element_bbox(&self, el: &Element) -> Result<Option<BoundingBox>> {
         self.base.get_element_bbox(el)
     }
 
-    fn get_target_element(&self, el: &SvgElement) -> Result<SvgElement> {
+    fn get_target_element(&self, el: &Element) -> Result<Element> {
         self.base.get_target_element(el)
     }
 }

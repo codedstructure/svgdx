@@ -1,4 +1,4 @@
-use super::{SvgElement, path::get_point_along_path};
+use super::{Element, path::get_point_along_path};
 use crate::errors::{Error, Result};
 use crate::geometry::{Length, point_distance};
 use crate::utils::{attr_split, parse_float};
@@ -11,7 +11,7 @@ fn length_parts(length: Length) -> (bool, f32) {
     }
 }
 
-fn get_point_along_line(el: &SvgElement, length: Length) -> Result<(f32, f32)> {
+fn get_point_along_line(el: &Element, length: Length) -> Result<(f32, f32)> {
     let (is_percent, dist) = length_parts(length);
 
     if let (Some(x1), Some(y1), Some(x2), Some(y2)) = (
@@ -42,7 +42,7 @@ fn get_point_along_line(el: &SvgElement, length: Length) -> Result<(f32, f32)> {
     ))
 }
 
-fn get_point_along_polyline(el: &SvgElement, length: Length) -> Result<(f32, f32)> {
+fn get_point_along_polyline(el: &Element, length: Length) -> Result<(f32, f32)> {
     let (is_percent, dist) = length_parts(length);
 
     if let Some(points) = el.get_attr("points") {
@@ -86,7 +86,7 @@ fn get_point_along_polyline(el: &SvgElement, length: Length) -> Result<(f32, f32
     ))
 }
 
-pub fn get_point_along_linelike_el(el: &SvgElement, length: Length) -> Result<(f32, f32)> {
+pub fn get_point_along_linelike_el(el: &Element, length: Length) -> Result<(f32, f32)> {
     let point = match el.name() {
         "line" => get_point_along_line(el, length),
         "polyline" => get_point_along_polyline(el, length),
@@ -110,13 +110,13 @@ mod tests {
     }
 
     use crate::{
-        elements::{SvgElement, line_offset::get_point_along_linelike_el},
+        elements::{Element, line_offset::get_point_along_linelike_el},
         geometry::Length,
     };
 
     #[test]
     fn test_line() {
-        let element = SvgElement::new(
+        let element = Element::new(
             "line",
             &[
                 ("x1".to_string(), "1".to_string()),
@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn test_polyline() {
-        let element = SvgElement::new(
+        let element = Element::new(
             "polyline",
             &[("points".to_string(), "1 2 4 6 -8 1 -1 1".to_string())],
         );
@@ -209,7 +209,7 @@ mod tests {
     #[test]
     fn test_path() {
         // test empty d
-        let element = SvgElement::new("path", &[("d".to_string(), "".to_string())]);
+        let element = Element::new("path", &[("d".to_string(), "".to_string())]);
         let result = get_point_along_linelike_el(&element, Length::Absolute(1.5));
         assert!(result.is_ok());
         let (x, y) = result.unwrap();
@@ -217,7 +217,7 @@ mod tests {
         assert_nearly_eq(y, 0.0);
 
         // test only M
-        let element = SvgElement::new("path", &[("d".to_string(), "M 1 2".to_string())]);
+        let element = Element::new("path", &[("d".to_string(), "M 1 2".to_string())]);
         let result = get_point_along_linelike_el(&element, Length::Absolute(1.5));
         assert!(result.is_ok());
         let (x, y) = result.unwrap();
@@ -225,7 +225,7 @@ mod tests {
         assert_nearly_eq(y, 2.0);
 
         // test h
-        let element = SvgElement::new("path", &[("d".to_string(), "M 1 2 h 4".to_string())]);
+        let element = Element::new("path", &[("d".to_string(), "M 1 2 h 4".to_string())]);
         let result = get_point_along_linelike_el(&element, Length::Ratio(0.75));
         assert!(result.is_ok());
         let (x, y) = result.unwrap();
@@ -233,7 +233,7 @@ mod tests {
         assert_nearly_eq(y, 2.0);
 
         // test v
-        let element = SvgElement::new("path", &[("d".to_string(), "M 1 2 v 4".to_string())]);
+        let element = Element::new("path", &[("d".to_string(), "M 1 2 v 4".to_string())]);
         let result = get_point_along_linelike_el(&element, Length::Ratio(0.75));
         assert!(result.is_ok());
         let (x, y) = result.unwrap();
@@ -241,7 +241,7 @@ mod tests {
         assert_nearly_eq(y, 5.0);
 
         // test H
-        let element = SvgElement::new("path", &[("d".to_string(), "M 1 2 H 4".to_string())]);
+        let element = Element::new("path", &[("d".to_string(), "M 1 2 H 4".to_string())]);
         let result = get_point_along_linelike_el(&element, Length::Ratio(0.75));
         assert!(result.is_ok());
         let (x, y) = result.unwrap();
@@ -249,7 +249,7 @@ mod tests {
         assert_nearly_eq(y, 2.0);
 
         // test V
-        let element = SvgElement::new("path", &[("d".to_string(), "M 1 2 V 4".to_string())]);
+        let element = Element::new("path", &[("d".to_string(), "M 1 2 V 4".to_string())]);
         let result = get_point_along_linelike_el(&element, Length::Ratio(0.75));
         assert!(result.is_ok());
         let (x, y) = result.unwrap();
@@ -257,7 +257,7 @@ mod tests {
         assert_nearly_eq(y, 3.5);
 
         // test l
-        let element = SvgElement::new("path", &[("d".to_string(), "M 1 2 l 3 4".to_string())]);
+        let element = Element::new("path", &[("d".to_string(), "M 1 2 l 3 4".to_string())]);
         let result = get_point_along_linelike_el(&element, Length::Absolute(3.0));
         assert!(result.is_ok());
         let (x, y) = result.unwrap();
@@ -265,7 +265,7 @@ mod tests {
         assert_nearly_eq(y, 4.4);
 
         // test L
-        let element = SvgElement::new("path", &[("d".to_string(), "M 1 2 L 7 10".to_string())]);
+        let element = Element::new("path", &[("d".to_string(), "M 1 2 L 7 10".to_string())]);
         let result = get_point_along_linelike_el(&element, Length::Ratio(0.7));
         assert!(result.is_ok());
         let (x, y) = result.unwrap();
@@ -275,7 +275,7 @@ mod tests {
         // test a
 
         // over extended
-        let element = SvgElement::new(
+        let element = Element::new(
             "path",
             &[("d".to_string(), "M 3 3 a 3 3 45 0 0 -6 -6".to_string())],
         );
@@ -286,7 +286,7 @@ mod tests {
         assert_nearly_eq(y, -3.0);
 
         // over extended other direction
-        let element = SvgElement::new(
+        let element = Element::new(
             "path",
             &[("d".to_string(), "M 1 2 a 3 3 45 0 1 -6 -6".to_string())],
         );
@@ -299,7 +299,7 @@ mod tests {
         // test A
 
         // test not over extended
-        let element = SvgElement::new(
+        let element = Element::new(
             "path",
             &[("d".to_string(), "M 3 0 A 3 3 45 0 1 0 3".to_string())],
         );
@@ -312,7 +312,7 @@ mod tests {
 
     #[test]
     fn test_path_transform() {
-        let element = SvgElement::new(
+        let element = Element::new(
             "path",
             &[
                 ("d".to_string(), "M 0 0 h 10".to_string()),

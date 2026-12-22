@@ -2,13 +2,13 @@ use crate::Error;
 use crate::constants::{LOCSPEC_SEP, RELPOS_SEP};
 use crate::context::TransformerContext;
 use crate::document::{EventKind, Spacing};
-use crate::elements::SvgElement;
+use crate::elements::Element;
 use crate::elements::containers::is_graphics_element;
 use crate::errors::Result;
 use crate::geometry::{DirSpec, LocSpec};
 use crate::types::extract_layoutref;
 
-pub fn element_pipeline(el: SvgElement, context: &mut TransformerContext) -> Result<SvgElement> {
+pub fn element_pipeline(el: Element, context: &mut TransformerContext) -> Result<Element> {
     let next = apply_defaults(el, context);
     // Elements which set defaults (and any elements nested within them) are
     // templates for later elements, and must not be resolved or positioned.
@@ -29,12 +29,12 @@ pub fn element_pipeline(el: SvgElement, context: &mut TransformerContext) -> Res
 ///
 /// The scope stack alone isn't enough, since an empty `<defaults/>` element
 /// never gets a scope of its own.
-fn in_defaults(el: &SvgElement, context: &TransformerContext) -> bool {
+fn in_defaults(el: &Element, context: &TransformerContext) -> bool {
     el.name() == "defaults" || context.in_defaults()
 }
 
 /// Apply the current default scope to an element without mutating the caller's input.
-fn apply_defaults(el: SvgElement, context: &mut TransformerContext) -> SvgElement {
+fn apply_defaults(el: Element, context: &mut TransformerContext) -> Element {
     let mut next = el;
     context.apply_defaults(&mut next);
     next
@@ -42,7 +42,7 @@ fn apply_defaults(el: SvgElement, context: &mut TransformerContext) -> SvgElemen
 
 /// Convert inner text on a graphics element into a `text` attribute,
 /// retaining any inner elements (e.g. `<title>`)
-fn inner_text_to_attr(el: SvgElement, context: &TransformerContext) -> SvgElement {
+fn inner_text_to_attr(el: Element, context: &TransformerContext) -> Element {
     let mut next = el;
     if next.has_attr("text") || next.has_attr("md") || next.has_attr("html") {
         return next;
@@ -99,7 +99,7 @@ fn inner_text_to_attr(el: SvgElement, context: &TransformerContext) -> SvgElemen
 }
 
 /// Add a generated `id` based on a text-derived label when the element has .d-auto-id
-fn apply_auto_id(el: SvgElement, context: &mut TransformerContext) -> SvgElement {
+fn apply_auto_id(el: Element, context: &mut TransformerContext) -> Element {
     let mut next = el;
     if !next.pop_class("d-auto-id") || next.has_attr("id") {
         return next;
@@ -122,7 +122,7 @@ fn apply_auto_id(el: SvgElement, context: &mut TransformerContext) -> SvgElement
 }
 
 // Convert xy with a dirspec (e.g. #abc|h) to relpos attr
-fn convert_dirspec(el: SvgElement) -> SvgElement {
+fn convert_dirspec(el: Element) -> Element {
     let mut el = el;
     if el.get_attr("xy").unwrap_or_default().contains(RELPOS_SEP)
         && let Some(relpos) = el.pop_attr("xy")
@@ -134,7 +134,7 @@ fn convert_dirspec(el: SvgElement) -> SvgElement {
 
 // Ensure relatively-positioned text element text has appropriate
 // anchors. Must be done before 'xy' gets expanded.
-fn set_associated_text_anchor(el: SvgElement) -> Result<SvgElement> {
+fn set_associated_text_anchor(el: Element) -> Result<Element> {
     if el.name() != "text" || !el.has_attr("text") {
         return Ok(el);
     }
@@ -149,14 +149,14 @@ fn set_associated_text_anchor(el: SvgElement) -> Result<SvgElement> {
     Ok(el)
 }
 
-fn custom_element_to_reuse(el: SvgElement, context: &mut TransformerContext) -> SvgElement {
+fn custom_element_to_reuse(el: Element, context: &mut TransformerContext) -> Element {
     if !context.is_named_spec(el.name()) {
         return el;
     }
-    SvgElement::new("reuse", &[("href".into(), format!("#{}", el.name()))]).with_attrs_from(&el)
+    Element::new("reuse", &[("href".into(), format!("#{}", el.name()))]).with_attrs_from(&el)
 }
 
-fn prepare_element(el: SvgElement, context: &mut TransformerContext) -> Result<SvgElement> {
+fn prepare_element(el: Element, context: &mut TransformerContext) -> Result<Element> {
     // these elements can't pre-evaluate attributes, since they are either
     // dynamic (for, loop) or handle failure in specific ways (varTry*)
     let defer_eval = matches!(el.name(), "varTry" | "varTryDefault" | "loop" | "for");

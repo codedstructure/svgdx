@@ -3,8 +3,7 @@ use super::preprocess::preprocess_dpoints;
 use super::{
     ConfigElement, ConnectorType, Container, DefaultsElement, ForElement, ForeignObject,
     GradientElement, GroupElement, HtmlElement, IfElement, LoopElement, ReuseElement, SpecsElement,
-    SvgSvgElement, ThemesElement, VarElement, is_connector, is_container_element,
-    process_text_attr,
+    SvgElement, ThemesElement, VarElement, is_connector, is_container_element, process_text_attr,
 };
 use crate::context::{ContextView, ElementMap, TransformerContext};
 use crate::document::{EventKind, InputList, OutputList, Spacing};
@@ -18,7 +17,7 @@ use crate::utils::{fstr, parse_float};
 
 use core::fmt::Display;
 
-impl EventGen for SvgElement {
+impl EventGen for Element {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
         context.with_bbox_scope(|context| {
             let ol = context.with_element_scope(self, |context| match self.name() {
@@ -35,7 +34,7 @@ impl EventGen for SvgElement {
                 "for" => ForElement(self).generate_events(context),
                 "foreignObject" => ForeignObject(self).generate_events(context),
                 "html" => HtmlElement(self).generate_events(context),
-                "svg" => SvgSvgElement(self).generate_events(context),
+                "svg" => SvgElement(self).generate_events(context),
                 "g" | "symbol" => GroupElement(self).generate_events(context),
                 "linearGradient" | "radialGradient" => {
                     GradientElement(self).generate_events(context)
@@ -60,7 +59,7 @@ impl EventGen for SvgElement {
 }
 
 #[derive(Debug, Clone)]
-struct OtherElement<'a>(pub &'a SvgElement);
+struct OtherElement<'a>(pub &'a Element);
 
 impl EventGen for OtherElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
@@ -106,7 +105,7 @@ impl EventGen for OtherElement<'_> {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct SvgElement {
+pub struct Element {
     name: String,
     pub library: Option<String>,
     pub original: String,
@@ -124,7 +123,7 @@ pub struct SvgElement {
     pub content_bbox: Option<BoundingBox>,
 }
 
-impl Display for SvgElement {
+impl Display for Element {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "<{}", self.name)?;
         if !self.attrs.is_empty() {
@@ -143,7 +142,7 @@ impl Display for SvgElement {
     }
 }
 
-impl Selectable for SvgElement {
+impl Selectable for Element {
     fn name(&self) -> &str {
         self.name()
     }
@@ -153,14 +152,14 @@ impl Selectable for SvgElement {
     }
 }
 
-impl Stylable for SvgElement {
+impl Stylable for Element {
     fn apply_styles(&mut self, styles: &StyleMap) {
         self.apply_auto_styles(styles);
     }
 }
 
 /// Push Start, Text and End events for an element with text content
-fn push_text_events(events: &mut OutputList, elem: &SvgElement, end_tag: &str) -> Result<()> {
+fn push_text_events(events: &mut OutputList, elem: &Element, end_tag: &str) -> Result<()> {
     let Some(value) = &elem.text_content else {
         return Err(Error::InternalLogic(
             "text element should have content".to_owned(),
@@ -172,7 +171,7 @@ fn push_text_events(events: &mut OutputList, elem: &SvgElement, end_tag: &str) -
     Ok(())
 }
 
-impl SvgElement {
+impl Element {
     pub fn new(name: &str, attrs: &[(String, String)]) -> Self {
         let mut attr_map = AttrMap::new();
         let mut classes = ClassList::new();
@@ -397,7 +396,7 @@ impl SvgElement {
     }
 }
 
-impl SvgElement {
+impl Element {
     pub fn inner_events(&self, context: &TransformerContext) -> Option<InputList> {
         if let Some((start, end)) = self.event_range {
             // empty events will have end == start
@@ -493,7 +492,7 @@ impl SvgElement {
         Ok(output)
     }
 
-    /// Process a given `SvgElement` into a list of `SvgEvent`s
+    /// Process a given `Element` into a list of `SvgEvent`s
     // TODO: would be nice to make this infallible and have any potential errors handled earlier.
     fn element_events(&self, ctx: &mut TransformerContext) -> Result<OutputList> {
         let mut events = OutputList::new();
@@ -576,12 +575,12 @@ impl SvgElement {
     /// The `text-*` positioning attributes are shared with any `text` attribute
     /// (so are only removed here when there is no text to use them); `html-style`
     /// is the `style` of the generated element.
-    fn take_html_element(&mut self) -> Result<Option<(SvgElement, InputList)>> {
+    fn take_html_element(&mut self) -> Result<Option<(Element, InputList)>> {
         let Some(html) = self.pop_attr("html") else {
             return Ok(None);
         };
         let content: InputList = html.parse()?;
-        let mut el = SvgElement::new("html", &[]);
+        let mut el = Element::new("html", &[]);
         el.order_index = self.order_index.clone();
         el.src_line = self.src_line;
 
@@ -640,7 +639,7 @@ impl SvgElement {
     }
 }
 
-impl SvgElement {
+impl Element {
     pub fn prepare_element(&mut self, ctx: &mut TransformerContext) -> Result<()> {
         self.eval_attributes(ctx)?;
         self.expand_compound_attributes()?;
@@ -811,7 +810,7 @@ mod tests {
 
     #[test]
     fn test_transform_attr() {
-        let mut el = SvgElement::new("rect", &[]);
+        let mut el = Element::new("rect", &[]);
         let bbox = BoundingBox::new(0., 0., 10., 5.);
         assert!(el.transform_attr().unwrap().is_empty());
         assert_eq!(el.transform_attr().unwrap().apply(&bbox).unwrap(), bbox);
@@ -828,7 +827,7 @@ mod tests {
 
     #[test]
     fn test_compose_transforms() {
-        let mut el = SvgElement::new("g", &[]);
+        let mut el = Element::new("g", &[]);
         el.append_transform(TransformType::Scale(2., 2.));
         assert_eq!(el.get_attr("transform"), Some("scale(2)"));
         el.append_transform(TransformType::Translate(1., 1.));

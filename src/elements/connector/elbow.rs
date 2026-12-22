@@ -4,7 +4,7 @@ use super::line::{ElementParseData, LineConnector, ParsedEndpoint};
 use super::routing::{self, ConnectMode};
 use super::{Direction, Endpoint, loc_to_dir};
 use crate::context::ElementMap;
-use crate::elements::SvgElement;
+use crate::elements::Element;
 use crate::errors::{Error, Result};
 use crate::geometry::{BoundingBox, Length, strp_length};
 use crate::utils::fstr;
@@ -48,9 +48,9 @@ fn dir_towards(from: (f32, f32), to: (f32, f32)) -> Option<Direction> {
 
 #[derive(Clone)]
 pub struct ElbowConnector {
-    source_element: SvgElement,
-    pub(super) start_el: Option<SvgElement>,
-    pub(super) end_el: Option<SvgElement>,
+    source_element: Element,
+    pub(super) start_el: Option<Element>,
+    pub(super) end_el: Option<Element>,
     pub start: Endpoint,
     pub end: Endpoint,
     offset: Option<Length>,
@@ -61,7 +61,7 @@ impl ElbowConnector {
     fn normalize_endpoint(
         parsed: &ElementParseData,
         fixed: Option<(f32, f32, Option<Direction>)>,
-        data: Option<(SvgElement, BoundingBox)>,
+        data: Option<(Element, BoundingBox)>,
     ) -> ParsedEndpoint {
         match (parsed, fixed, data) {
             // A bare element reference with a point-sized bbox should behave
@@ -107,7 +107,7 @@ impl ElbowConnector {
         }
     }
 
-    pub fn from_element(element: &SvgElement, elem_map: &impl ElementMap) -> Result<Self> {
+    pub fn from_element(element: &Element, elem_map: &impl ElementMap) -> Result<Self> {
         let mut element = element.clone();
 
         // Ignore deprecated attribute
@@ -199,12 +199,12 @@ impl ElbowConnector {
         })
     }
 
-    fn render_corner(&self, ctx: &impl ElementMap) -> Result<SvgElement> {
+    fn render_corner(&self, ctx: &impl ElementMap) -> Result<Element> {
         let (x1, y1) = self.start.origin;
         let (x2, y2) = self.end.origin;
 
         if self.start.origin == self.end.origin {
-            return Ok(SvgElement::new(
+            return Ok(Element::new(
                 "polyline",
                 &[("points".to_string(), format!("{} {}", fstr(x1), fstr(y1)))],
             )
@@ -263,7 +263,7 @@ impl ElbowConnector {
         }
 
         let points = super::corner_route::filter_points(points);
-        Ok(SvgElement::new(
+        Ok(Element::new(
             "polyline",
             &[(
                 "points".to_string(),
@@ -277,7 +277,7 @@ impl ElbowConnector {
         .with_attrs_from(&self.source_element))
     }
 
-    pub fn render(&self, ctx: &impl ElementMap) -> Result<SvgElement> {
+    pub fn render(&self, ctx: &impl ElementMap) -> Result<Element> {
         self.render_corner(ctx)
     }
 }

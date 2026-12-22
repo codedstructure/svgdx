@@ -1,6 +1,6 @@
 use crate::TransformConfig;
 use crate::document::{InputEvent, Library, parse_library};
-use crate::elements::{SvgElement, is_layout_element};
+use crate::elements::{Element, is_layout_element};
 use crate::errors::{Error, Result};
 use crate::expr::eval_attr;
 use crate::geometry::{BoundingBox, BoundingBoxBuilder};
@@ -20,9 +20,9 @@ pub struct TransformerContext {
     /// Map of element `id` to corresponding OrderIndex
     id_map: HashMap<String, OrderIndex>,
     /// Original state of given element; used for `reuse` elements
-    original_map: HashMap<String, SvgElement>,
+    original_map: HashMap<String, Element>,
     /// Tree of handled elements by OrderIndex, may be updated during processing
-    index_map: BTreeMap<OrderIndex, SvgElement>,
+    index_map: BTreeMap<OrderIndex, Element>,
     /// Current order index of the element being processed
     current_index: OrderIndex,
     /// Stack of scopes, storing defaults and variables.
@@ -73,10 +73,10 @@ impl Default for TransformerContext {
 }
 
 pub trait ElementMap {
-    fn set_current_element(&mut self, _el: &SvgElement);
-    fn get_element(&self, elref: &ElRef) -> Option<&SvgElement>;
-    fn get_element_bbox(&self, el: &SvgElement) -> Result<Option<BoundingBox>>;
-    fn get_target_element(&self, el: &SvgElement) -> Result<SvgElement> {
+    fn set_current_element(&mut self, _el: &Element);
+    fn get_element(&self, elref: &ElRef) -> Option<&Element>;
+    fn get_element_bbox(&self, el: &Element) -> Result<Option<BoundingBox>>;
+    fn get_target_element(&self, el: &Element) -> Result<Element> {
         Ok(el.clone())
     }
 }
@@ -92,12 +92,12 @@ impl ElementMap for TransformerContext {
     /// mark the current element as being processed.
     ///
     /// used when determining relative ElRef offsets.
-    fn set_current_element(&mut self, el: &SvgElement) {
+    fn set_current_element(&mut self, el: &Element) {
         self.current_index = el.order_index.clone();
         self.index_map.insert(el.order_index.clone(), el.clone());
     }
 
-    fn get_element(&self, elref: &ElRef) -> Option<&SvgElement> {
+    fn get_element(&self, elref: &ElRef) -> Option<&Element> {
         match elref {
             ElRef::Id(id) => self.get_element_by_id(id),
             ElRef::LibraryId(lib, id) => self
@@ -108,7 +108,7 @@ impl ElementMap for TransformerContext {
         }
     }
 
-    fn get_target_element(&self, el: &SvgElement) -> Result<SvgElement> {
+    fn get_target_element(&self, el: &Element) -> Result<Element> {
         use crate::types::OrderIndex; // used for circular reference detection
 
         // TODO: this uses OrderIndex to uniquely identify elements, but that's a bit
@@ -136,7 +136,7 @@ impl ElementMap for TransformerContext {
         Ok(element.clone())
     }
 
-    fn get_element_bbox(&self, el: &SvgElement) -> Result<Option<BoundingBox>> {
+    fn get_element_bbox(&self, el: &Element) -> Result<Option<BoundingBox>> {
         let target_el = self.get_target_element(el)?;
 
         // Elements with unresolved containment derive their geometry from other elements
@@ -304,7 +304,7 @@ impl TransformerContext {
         &self.libraries
     }
 
-    pub fn get_original_element(&self, elref: &ElRef) -> Option<&SvgElement> {
+    pub fn get_original_element(&self, elref: &ElRef) -> Option<&Element> {
         match elref {
             ElRef::Id(id) => self.original_map.get(id),
             // Library and relative references are the same as for `get_element`
@@ -312,11 +312,11 @@ impl TransformerContext {
         }
     }
 
-    pub fn get_element_by_id(&self, id: &str) -> Option<&SvgElement> {
+    pub fn get_element_by_id(&self, id: &str) -> Option<&Element> {
         self.id_map.get(id).and_then(|oi| self.index_map.get(oi))
     }
 
-    pub fn register_named_spec(&mut self, name: String, el: SvgElement) {
+    pub fn register_named_spec(&mut self, name: String, el: Element) {
         self.original_map.entry(name.clone()).or_insert(el);
         self.named_spec_map.insert(name);
     }
@@ -339,11 +339,11 @@ impl TransformerContext {
         self.rng = RefCell::new(Pcg32::seed_from_u64(seed));
     }
 
-    pub fn set_element_default(&mut self, el: &SvgElement) {
+    pub fn set_element_default(&mut self, el: &Element) {
         self.scope_stack.set_element_default(el);
     }
 
-    pub fn apply_defaults(&mut self, el: &mut SvgElement) {
+    pub fn apply_defaults(&mut self, el: &mut Element) {
         self.scope_stack.apply_defaults(el);
     }
 
@@ -362,13 +362,13 @@ impl TransformerContext {
         }
     }
 
-    pub fn update_current_scope(&mut self, el: &SvgElement) {
+    pub fn update_current_scope(&mut self, el: &Element) {
         self.scope_stack.update_current_scope(el);
     }
 
     pub fn with_element_scope<T>(
         &mut self,
-        el: &SvgElement,
+        el: &Element,
         f: impl FnOnce(&mut TransformerContext) -> Result<T>,
     ) -> Result<T> {
         let mut scope = ElementScope::new(self, el)?;
@@ -384,7 +384,7 @@ impl TransformerContext {
         self.scope_stack.len() == 1
     }
 
-    pub fn update_element(&mut self, el: &SvgElement) {
+    pub fn update_element(&mut self, el: &Element) {
         if let Some(id) = el.get_attr("id") {
             let id = eval_attr(id, self).unwrap_or(id.to_string());
             if self
@@ -398,7 +398,7 @@ impl TransformerContext {
         self.set_current_element(el);
     }
 
-    fn get_element_offset(&self, offset: isize) -> Option<&SvgElement> {
+    fn get_element_offset(&self, offset: isize) -> Option<&Element> {
         let current = &self.current_index;
         if offset == 0 {
             return self.index_map.get(current);
@@ -484,7 +484,7 @@ pub struct ElementScope<'a> {
 }
 
 impl<'a> ElementScope<'a> {
-    fn new(context: &'a mut TransformerContext, el: &SvgElement) -> Result<Self> {
+    fn new(context: &'a mut TransformerContext, el: &Element) -> Result<Self> {
         let current_depth = context.scope_stack.len() as u32;
         if current_depth >= context.config.depth_limit {
             return Err(Error::DepthLimit(current_depth, context.config.depth_limit));

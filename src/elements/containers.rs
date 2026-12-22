@@ -1,4 +1,4 @@
-use super::SvgElement;
+use super::Element;
 use crate::context::{ElementMap, TransformerContext};
 use crate::document::{EventKind, InputList, OutputList};
 use crate::elements::text::position_relative_box;
@@ -10,7 +10,7 @@ use crate::types::StyleMap;
 /// Container will be used for elements which contain other elements, but have
 /// no layout of their own, such as defs, marker, etc.
 #[derive(Debug, Clone)]
-pub struct Container<'a>(pub &'a SvgElement);
+pub struct Container<'a>(pub &'a Element);
 
 impl EventGen for Container<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
@@ -30,7 +30,7 @@ impl EventGen for Container<'_> {
 /// size/position attributes, though are positioned in the output by `transform`;
 /// inner content is passed through as-is and does not affect the parent bbox.
 #[derive(Debug, Clone)]
-pub struct ForeignObject<'a>(pub &'a SvgElement);
+pub struct ForeignObject<'a>(pub &'a Element);
 
 impl EventGen for ForeignObject<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
@@ -47,9 +47,6 @@ impl EventGen for ForeignObject<'_> {
     }
 }
 
-/// `<svg>` elements. Named `SvgSvgElement` for now to avoid confusion with
-/// `SvgElement`, which represents any element in an svgdx document.
-///
 /// The presence of an `xmlns` attribute distinguishes 'real' SVG from svgdx;
 /// content of real SVG is passed through unprocessed, otherwise it is processed.
 ///
@@ -61,9 +58,9 @@ impl EventGen for ForeignObject<'_> {
 ///   one) is what contributes to the parent bbox, rather than any content.
 ///   This allows SVG from other sources to be included in a document as-is.
 #[derive(Debug, Clone)]
-pub struct SvgSvgElement<'a>(pub &'a SvgElement);
+pub struct SvgElement<'a>(pub &'a Element);
 
-impl EventGen for SvgSvgElement<'_> {
+impl EventGen for SvgElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
         let real_svg = self.0.has_attr("xmlns");
         if context.is_root_element() {
@@ -132,7 +129,7 @@ impl EventGen for SvgSvgElement<'_> {
 /// `html` attribute is present on another element, which generates an
 /// `<html rel="...">` following that element.
 #[derive(Debug, Clone)]
-pub struct HtmlElement<'a>(pub &'a SvgElement);
+pub struct HtmlElement<'a>(pub &'a Element);
 
 impl HtmlElement<'_> {
     /// Styles for the `<div>`, in increasing order of priority: fixed styles;
@@ -187,8 +184,8 @@ impl HtmlElement<'_> {
     /// `rel` attribute referencing it; `e` is then generated from another
     /// element, and is not registered as an element in its own right.
     pub fn render_html(
-        mut e: SvgElement,
-        ref_element: Option<&SvgElement>,
+        mut e: Element,
+        ref_element: Option<&Element>,
         content: Option<InputList>,
         context: &mut TransformerContext,
     ) -> Result<OutputList> {
@@ -217,7 +214,7 @@ impl HtmlElement<'_> {
         let bbox = context.get_element_bbox(&e)?;
 
         // create inner div for content with user styles and xhtml namespace
-        let mut div = SvgElement::new("div", &[("xmlns".to_string(), XHTML_NS.to_string())]);
+        let mut div = Element::new("div", &[("xmlns".to_string(), XHTML_NS.to_string())]);
         div.set_styles(Self::div_styles(
             &user_styles,
             &ContextTheme::from_context(context),
@@ -227,7 +224,7 @@ impl HtmlElement<'_> {
         let mut inner = OutputList::new();
         inner.push(EventKind::Start(div.into()));
         if align.is_some() {
-            inner.push(EventKind::Start(SvgElement::new("div", &[]).into()));
+            inner.push(EventKind::Start(Element::new("div", &[]).into()));
         }
         if let Some(content) = content {
             inner.extend(OutputList::from(content).iter());
@@ -244,7 +241,7 @@ impl HtmlElement<'_> {
 }
 
 #[derive(Debug, Clone)]
-pub struct GroupElement<'a>(pub &'a SvgElement);
+pub struct GroupElement<'a>(pub &'a Element);
 
 impl EventGen for GroupElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
@@ -290,7 +287,7 @@ impl EventGen for GroupElement<'_> {
 /// See <https://www.w3.org/TR/SVG11/intro.html#TermGraphicsElement>
 /// Note `reuse` is not a standard SVG element, but is used here in similar
 /// contexts to the `use` element.
-pub fn is_graphics_element(el: &SvgElement) -> bool {
+pub fn is_graphics_element(el: &Element) -> bool {
     matches!(
         el.name(),
         "circle"
@@ -311,7 +308,7 @@ pub fn is_graphics_element(el: &SvgElement) -> bool {
 /// See <https://www.w3.org/TR/SVG11/intro.html#TermContainerElement>
 /// Note `specs` is not a standard SVG element, but is used here in similar
 /// contexts to the `defs` element.
-pub fn is_container_element(el: &SvgElement) -> bool {
+pub fn is_container_element(el: &Element) -> bool {
     matches!(
         el.name(),
         "a" | "defs"

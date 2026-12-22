@@ -8,13 +8,13 @@ pub use elbow::ElbowConnector;
 use gap::{GapSpec, points_with_gap};
 pub use line::LineConnector;
 
-use super::SvgElement;
+use super::Element;
 use crate::context::ElementMap;
 use crate::errors::Result;
 use crate::geometry::LocSpec;
 
 /// Check if an element is a connector (line or polyline with start/end attrs)
-pub fn is_connector(el: &SvgElement) -> bool {
+pub fn is_connector(el: &Element) -> bool {
     el.has_attr("start") && el.has_attr("end") && (el.name() == "line" || el.name() == "polyline")
 }
 
@@ -27,7 +27,7 @@ pub enum ConnectorType {
 
 impl ConnectorType {
     /// Factory function to create the appropriate connector type
-    pub fn from_element(element: &SvgElement, elem_map: &impl ElementMap) -> Result<Self> {
+    pub fn from_element(element: &Element, elem_map: &impl ElementMap) -> Result<Self> {
         if element.name() == "polyline" {
             Ok(Self::Elbow(ElbowConnector::from_element(
                 element, elem_map,
@@ -37,7 +37,7 @@ impl ConnectorType {
         }
     }
 
-    pub fn render(&self, ctx: &impl ElementMap) -> Result<SvgElement> {
+    pub fn render(&self, ctx: &impl ElementMap) -> Result<Element> {
         match self {
             Self::Line(c) => c.render(ctx),
             Self::Elbow(c) => c.render(ctx),

@@ -10,7 +10,7 @@ Once the design is perfected (lol!) there shouldn't be anything left here.
 
 A clean design here would be something like:
 
-1. Derive SvgElement from event(s), including any tail or content
+1. Derive Element from event(s), including any tail or content
 2. Evaluate attributes (e.g. expressions, variable lookup)
 3. Resolve positioning, setting updated attributes as required
 4. Render events required for the modified element(s), including any relevant whitespace

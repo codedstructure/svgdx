@@ -2,7 +2,7 @@ use super::command::Command;
 use super::repeat::RepeatAction;
 use super::setvar::PathEvalContext;
 use super::state::PathState;
-use super::{SvgElement, Vec2};
+use super::{Element, Vec2};
 use crate::TransformConfig;
 use crate::context::{ContextView, TransformerContext};
 use crate::errors::{Error, Result};
@@ -248,7 +248,7 @@ impl PathParser {
 }
 
 // TODO: update return type when callers know about Vec2
-pub fn get_point_along_path(element: &SvgElement, offset: Length) -> Result<(f32, f32)> {
+pub fn get_point_along_path(element: &Element, offset: Length) -> Result<(f32, f32)> {
     if let Some(path_data) = element.get_attr("d") {
         let mut pp = PathParser::new(path_data, &TransformConfig::default());
         pp.point_at_offset(offset).map(|p| (p.x, p.y))

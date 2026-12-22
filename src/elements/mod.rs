@@ -14,7 +14,7 @@ mod text;
 
 use connector::{ConnectorType, is_connector};
 use containers::{
-    Container, ForeignObject, GroupElement, HtmlElement, SvgSvgElement, is_container_element,
+    Container, ForeignObject, GroupElement, HtmlElement, SvgElement, is_container_element,
 };
 use gradient::GradientElement;
 use loops::{ForElement, IfElement, LoopElement};
@@ -24,6 +24,6 @@ use special::{ConfigElement, DefaultsElement, SpecsElement, ThemesElement, VarEl
 pub(crate) use special::apply_theme_var;
 use text::process_text_attr;
 
-pub use element::SvgElement;
+pub use element::Element;
 pub use layout::is_layout_element;
 pub use pipeline::element_pipeline;

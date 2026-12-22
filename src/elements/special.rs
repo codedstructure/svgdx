@@ -1,4 +1,4 @@
-use super::SvgElement;
+use super::Element;
 use crate::context::TransformerContext;
 use crate::document::OutputList;
 use crate::errors::{Error, Result};
@@ -8,7 +8,7 @@ use crate::transform::{EventGen, process_events};
 use crate::utils::{parse_bool, parse_float, parse_int};
 
 #[derive(Debug, Clone)]
-pub struct DefaultsElement<'a>(pub &'a SvgElement);
+pub struct DefaultsElement<'a>(pub &'a Element);
 
 impl EventGen for DefaultsElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
@@ -17,7 +17,7 @@ impl EventGen for DefaultsElement<'_> {
         context.set_element_default(self.0);
         for ev in self.0.inner_events(context).unwrap_or_default() {
             // we only care about Element-generating (i.e. start/empty) events
-            if let Ok(el) = SvgElement::try_from(ev.clone()) {
+            if let Ok(el) = Element::try_from(ev.clone()) {
                 context.set_element_default(&el);
             }
         }
@@ -26,7 +26,7 @@ impl EventGen for DefaultsElement<'_> {
 }
 
 #[derive(Debug, Clone)]
-pub struct ConfigElement<'a>(pub &'a SvgElement);
+pub struct ConfigElement<'a>(pub &'a Element);
 
 impl EventGen for ConfigElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
@@ -61,7 +61,7 @@ impl EventGen for ConfigElement<'_> {
 }
 
 #[derive(Debug, Clone)]
-pub struct SpecsElement<'a>(pub &'a SvgElement);
+pub struct SpecsElement<'a>(pub &'a Element);
 
 /// Element names reserved by svgdx that cannot be used as custom element names.
 const SPECS_RESERVED_ELEMENT_NAMES: &[&str] = &[
@@ -93,7 +93,7 @@ impl EventGen for SpecsElement<'_> {
             }
             // Create a synthetic <symbol id="element_name"> wrapping the inner events,
             // and register it for reuse lookup.
-            let symbol = SvgElement::new("symbol", &[("id".into(), element_name.clone())])
+            let symbol = Element::new("symbol", &[("id".into(), element_name.clone())])
                 .with_attrs_from(self.0)
                 .without_attr("element");
             context.register_named_spec(element_name, symbol);
@@ -107,7 +107,7 @@ impl EventGen for SpecsElement<'_> {
 }
 
 fn process_var_attrs<F>(
-    element: &SvgElement,
+    element: &Element,
     context: &mut TransformerContext,
     ignore_fail: bool,
     set_fn: F,
@@ -155,7 +155,7 @@ where
 /// A `<themes>` element registers the `<theme>` elements it contains
 /// for later selection, generating no output.
 #[derive(Debug, Clone)]
-pub struct ThemesElement<'a>(pub &'a SvgElement);
+pub struct ThemesElement<'a>(pub &'a Element);
 
 impl EventGen for ThemesElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
@@ -181,14 +181,14 @@ fn var_element_kind(name: &str) -> (bool, bool) {
 
 /// Evaluate a `<var>` element generated from a theme, setting variables in
 /// the global scope regardless of where the theme was selected from.
-pub fn apply_theme_var(element: &SvgElement, context: &mut TransformerContext) -> Result<()> {
+pub fn apply_theme_var(element: &Element, context: &mut TransformerContext) -> Result<()> {
     process_var_attrs(element, context, false, |ctx, k, v| {
         ctx.set_global_var(k, v);
     })
 }
 
 #[derive(Debug, Clone)]
-pub struct VarElement<'a>(pub &'a SvgElement);
+pub struct VarElement<'a>(pub &'a Element);
 
 impl EventGen for VarElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {

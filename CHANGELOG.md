@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   taken from the outer `<svg>` attributes - note this may cause minor changes
   to document layout.
 
+  - NOTE: internal refactor renames `SvgElement` to `Element` to free up
+    `SvgElement` for representing an actual `<svg>` element.
+
 - Added: initial (experimental!) support for custom `html` elements and
   attributes that expand to a `foreignObject` containing an `xhtml`-namespaced
   `<div>` element. This is only supported in some applications (notably web
