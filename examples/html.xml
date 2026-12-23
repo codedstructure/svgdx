@@ -13,6 +13,13 @@ This specification defines the features and syntax for Scalable Vector Graphics 
   </html>
 
   <rect id="a" xy="#h|H 10" wh="20" html="this note is from an <code>html</code> attribute"/>
+  <rect id="b" xy="#h|v 10" wh="40 20">
+    <html>
+      <h2>HTML</h2>
+      <p>This <em>text</em> is nested inside a <code>rect</code>,
+          and will be wrapped according to HTML.</p>
+    </html>
+  </rect>
 
   <line start="#s" end="#h" class="d-arrow"/>
   <line start="#n" end="#h" class="d-dot"/>

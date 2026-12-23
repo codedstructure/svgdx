@@ -15,6 +15,7 @@
 - [Delta 8 - Loops and Conditions](tutorial/loops_conditions.md)
 - [Delta 9 - Reuse](tutorial/reuse.md)
 - [Delta 10 - Libraries](tutorial/libraries.md)
+- [Delta 11 - Including SVG & HTML](tutorial/html_svg.md)
 
 # Reference
 
