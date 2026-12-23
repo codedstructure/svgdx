@@ -3,7 +3,7 @@ use crate::elements::Element;
 use crate::elements::line_offset::get_point_along_linelike_el;
 use crate::errors::{Error, Result};
 use crate::geometry::{ElementLoc, LocSpec};
-use crate::types::ElRef;
+use crate::types::{ElRef, StyleMap};
 use crate::utils::{attr_split_cycle, fstr, parse_float};
 
 use super::markdown::{MdSpan, get_md_value};
@@ -31,6 +31,46 @@ fn get_text_value(text_value: &str) -> String {
         }
     }
     result
+}
+
+const TEXT_LAYOUT_ATTRS: [&str; 5] = ["text-loc", "text-dx", "text-dy", "text-dxy", "text-offset"];
+const TEXT_LAYOUT_CLASSES: [&str; 2] = ["d-text-inside", "d-text-outside"];
+
+/// Give an `html` element attached to `shape` the text positioning and
+/// `text-style` of the shape, as would apply to the shape's own text.
+/// Values set on the `html` element itself take priority.
+pub fn inherit_text_layout(shape: &Element, html: &mut Element) -> Result<()> {
+    for attr in TEXT_LAYOUT_ATTRS {
+        if let Some(value) = shape.get_attr(attr) {
+            html.set_default_attr(attr, value);
+        }
+    }
+    if !TEXT_LAYOUT_CLASSES.iter().any(|c| html.has_class(c)) {
+        for class in TEXT_LAYOUT_CLASSES {
+            if shape.has_class(class) {
+                html.add_class(class);
+            }
+        }
+    }
+    if let Some(style) = shape.get_attr("text-style") {
+        let style: StyleMap = style.parse()?;
+        html.set_styles(style.override_with(html.get_styles()));
+    }
+    Ok(())
+}
+
+/// Remove the values used by `inherit_text_layout()` from a shape, unless it
+/// has text of its own which will make use of them.
+pub fn remove_text_layout(shape: &mut Element) {
+    if shape.has_attr("text") || shape.has_attr("md") {
+        return;
+    }
+    for attr in TEXT_LAYOUT_ATTRS.iter().chain(&["text-style"]) {
+        shape.pop_attr(attr);
+    }
+    for class in TEXT_LAYOUT_CLASSES {
+        shape.pop_class(class);
+    }
 }
 
 fn get_text_position(

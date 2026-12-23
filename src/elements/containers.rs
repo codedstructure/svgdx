@@ -1,7 +1,7 @@
 use super::Element;
 use crate::context::{ElementMap, TransformerContext};
 use crate::document::{EventKind, InputList, OutputList};
-use crate::elements::text::position_relative_box;
+use crate::elements::text::{inherit_text_layout, position_relative_box};
 use crate::errors::Result;
 use crate::style::ContextTheme;
 use crate::transform::EventGen;
@@ -127,7 +127,8 @@ impl EventGen for SvgElement<'_> {
 /// As for `<text>`, a `rel` attribute positions the element relative to another
 /// element (see [`position_relative_box`]). The same layout is used when an
 /// `html` attribute is present on another element, which generates an
-/// `<html rel="...">` following that element.
+/// `<html rel="...">` following that element, and for `<html>` elements nested
+/// within a shape (see [`accepts_html_child`]).
 #[derive(Debug, Clone)]
 pub struct HtmlElement<'a>(pub &'a Element);
 
@@ -174,7 +175,24 @@ impl HtmlElement<'_> {
 impl EventGen for HtmlElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
         let content = self.0.inner_events(context);
-        Self::render_html(self.0.clone(), None, content, context)
+        let mut e = self.0.clone();
+        let Some(shape) = context
+            .get_parent_element(&e)
+            .filter(|parent| accepts_html_child(parent))
+            .cloned()
+        else {
+            return Self::render_html(e, None, content, context);
+        };
+
+        // Nested within a shape: generated as though following it, positioned
+        // relative to it unless there is an explicit `rel`.
+        let ref_element = (!e.has_attr("rel")).then_some(&shape);
+        if let Some(shape) = ref_element {
+            inherit_text_layout(shape, &mut e)?;
+        }
+        let output = Self::render_html(e, ref_element, content, context)?;
+        context.attach_output(output);
+        Ok(OutputList::new())
     }
 }
 
@@ -208,7 +226,8 @@ impl HtmlElement<'_> {
         let align = position_relative_box(&mut e, ref_element, context)?;
         e.finalize_layout(context)?;
 
-        if ref_element.is_none() {
+        // an element with an `id` must be registered so it can be referenced
+        if ref_element.is_none() || e.has_attr("id") {
             context.update_element(&e);
         }
         let bbox = context.get_element_bbox(&e)?;
@@ -303,6 +322,18 @@ pub fn is_graphics_element(el: &Element) -> bool {
                 // Following are non-standard.
                 | "reuse"
     )
+}
+
+/// Elements where a nested `<html>` element is 'attached' to the element, being
+/// generated following it, as though with a `rel` attribute referencing it.
+pub fn accepts_html_child(el: &Element) -> bool {
+    match el.name() {
+        // `text` content is the text itself, and `reuse` content isn't used
+        "text" | "reuse" => false,
+        // non-standard elements which also have a shape
+        "box" | "point" => true,
+        _ => is_graphics_element(el),
+    }
 }
 
 /// See <https://www.w3.org/TR/SVG11/intro.html#TermContainerElement>

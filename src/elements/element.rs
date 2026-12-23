@@ -7,6 +7,7 @@ use super::{
 };
 use crate::context::{ContextView, ElementMap, TransformerContext};
 use crate::document::{EventKind, InputList, OutputList, Spacing};
+use crate::elements::text::{inherit_text_layout, remove_text_layout};
 use crate::errors::{Error, Result};
 use crate::expr::eval_attr;
 use crate::geometry::{BoundingBox, TransformAttr, TransformType};
@@ -82,10 +83,30 @@ impl EventGen for OtherElement<'_> {
             e.set_attr("href", &format!("#{id}"));
         }
 
-        let html = e.take_html_element()?;
+        let attr_html = e.html_from_attr()?;
+        // output from any nested `html` elements, which is to follow this element
+        let (mut inner, nested_html) =
+            context.with_attached_scope(|context| e.inner_event_list(context))?;
+        let has_html = attr_html.is_some() || !nested_html.is_empty();
 
-        let inner = e.inner_event_list(context)?;
-        let mut output = e.render(inner, context)?;
+        // only modify what is output, as later references to `e` need the original
+        let mut output_el = e.clone();
+        if has_html {
+            output_el.remove_attrs(&["html", "html-style"]);
+            remove_text_layout(&mut output_el);
+        }
+        if !nested_html.is_empty()
+            && inner.iter().all(|events| {
+                events
+                    .iter()
+                    .all(|ev| matches!(ev.event, EventKind::Spacing(_)))
+            })
+        {
+            // nothing else is left, so this becomes an empty element
+            output_el.event_range = None;
+            inner = None;
+        }
+        let mut output = output_el.render(inner, context)?;
 
         if self.0.name == "point" {
             // point elements don't contribute to parent bounding box,
@@ -95,9 +116,12 @@ impl EventGen for OtherElement<'_> {
         }
         context.extend_bbox(bb);
 
-        if let Some((html, content)) = html {
+        if let Some((html, content)) = attr_html {
             output.extend(HtmlElement::render_html(html, Some(&e), Some(content), context)?.iter());
-            // generating the html element repositioned 'current element'
+        }
+        output.extend(nested_html.iter());
+        if has_html {
+            // generating html elements repositioned 'current element'
             context.update_element(&e);
         }
         Ok(output)
@@ -569,14 +593,12 @@ impl Element {
         Ok(events)
     }
 
-    /// Remove any `html` attribute, returning an equivalent `html` element
-    /// (with any associated content) to be generated relative to this one.
+    /// For an element with an `html` attribute, return an equivalent `html` element
+    /// (with its content) to be generated relative to this one.
     ///
-    /// The `text-*` positioning attributes are shared with any `text` attribute
-    /// (so are only removed here when there is no text to use them); `html-style`
-    /// is the `style` of the generated element.
-    fn take_html_element(&mut self) -> Result<Option<(Element, InputList)>> {
-        let Some(html) = self.pop_attr("html") else {
+    /// `html-style` is the `style` of the generated element.
+    fn html_from_attr(&self) -> Result<Option<(Element, InputList)>> {
+        let Some(html) = self.get_attr("html") else {
             return Ok(None);
         };
         let content: InputList = html.parse()?;
@@ -584,29 +606,10 @@ impl Element {
         el.order_index = self.order_index.clone();
         el.src_line = self.src_line;
 
-        let shared = self.has_attr("text") || self.has_attr("md");
-        for attr in ["text-loc", "text-dx", "text-dy", "text-dxy", "text-offset"] {
-            let value = if shared {
-                self.get_attr(attr).map(str::to_owned)
-            } else {
-                self.pop_attr(attr)
-            };
-            if let Some(value) = value {
-                el.set_attr(attr, &value);
-            }
+        if let Some(style) = self.get_attr("html-style") {
+            el.set_style_from(style);
         }
-        for class in ["d-text-inside", "d-text-outside"] {
-            if if shared {
-                self.has_class(class)
-            } else {
-                self.pop_class(class)
-            } {
-                el.add_class(class);
-            }
-        }
-        if let Some(style) = self.pop_attr("html-style") {
-            el.set_style_from(&style);
-        }
+        inherit_text_layout(self, &mut el)?;
         Ok(Some((el, content)))
     }
 

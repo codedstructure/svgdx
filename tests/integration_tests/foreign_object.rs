@@ -1,4 +1,4 @@
-use crate::assert_contains;
+use crate::{assert_contains, assert_not_contains};
 use svgdx::transform_str_default;
 
 #[test]
@@ -238,4 +238,58 @@ fn test_html_outside_alignment() {
         r#"<foreignObject width="20" height="10" transform="translate(20, 9)">"#
     );
     assert_contains!(output, "justify-content: flex-end; text-align: center;");
+}
+
+#[test]
+fn test_html_nested() {
+    let input = r##"
+<svg>
+  <rect id="r" xy="10 20" wh="100 50" transform="translate(5)">
+    <html id="h" wh="20 10" style="color: red">a <b>bold</b></html>
+  </rect>
+  <rect surround="#h"/>
+  <rect xy="#r|h 5" wh="10"><html/></rect>
+</svg>"##;
+    let output = transform_str_default(input).unwrap();
+    // html follows the (now empty) rect rather than being inside it
+    assert_contains!(
+        output,
+        r#"<rect id="r" x="10" y="20" width="100" height="50" transform="translate(5)"/>"#
+    );
+    assert_contains!(
+        output,
+        r#"<foreignObject id="h" width="20" height="10" transform="translate(55, 40)">"#
+    );
+    assert_contains!(output, "color: red;");
+    assert_contains!(output, "<div>a <b>bold</b></div></div></foreignObject>");
+    // referencing the nested element by id; rect's transform isn't applied again
+    assert_contains!(output, r#"<rect x="55" y="40" width="20" height="10""#);
+    assert!(!output.contains("</rect>"));
+}
+
+#[test]
+fn test_html_nested_text_layout() {
+    // text layout and style of a shape apply to html nested within it
+    let input = r##"
+<rect wh="40 20" text-loc="tl" text-style="color: blue">
+  <html>x</html>
+</rect>
+"##;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(output, "justify-content: flex-start");
+    assert_contains!(output, "text-align: left");
+    assert_contains!(output, "color: blue");
+    assert_not_contains!(output, "text-loc");
+
+    // the html element's own settings take priority, and the shape's text is unaffected
+    let input = r##"
+<rect wh="40 20" text="t" text-loc="b" text-style="color: blue">
+  <html text-loc="t" style="color: red">x</html>
+</rect>
+"##;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(output, "d-text-bottom");
+    assert_contains!(output, "justify-content: flex-start");
+    assert_contains!(output, "text-align: center");
+    assert_contains!(output, "color: red;");
 }

@@ -24,6 +24,7 @@ use special::{ConfigElement, DefaultsElement, SpecsElement, ThemesElement, VarEl
 pub(crate) use special::apply_theme_var;
 use text::process_text_attr;
 
+pub use containers::accepts_html_child;
 pub use element::Element;
 pub use layout::is_layout_element;
 pub use pipeline::element_pipeline;
