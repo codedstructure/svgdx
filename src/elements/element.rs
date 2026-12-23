@@ -7,7 +7,7 @@ use super::{
 };
 use crate::context::{ContextView, ElementMap, TransformerContext};
 use crate::document::{EventKind, InputList, OutputList, Spacing};
-use crate::elements::text::{inherit_text_layout, remove_text_layout};
+use crate::elements::html::{TEXT_LAYOUT_ATTRS, TEXT_LAYOUT_CLASSES};
 use crate::errors::{Error, Result};
 use crate::expr::eval_attr;
 use crate::geometry::{BoundingBox, TransformAttr, TransformType};
@@ -93,7 +93,14 @@ impl EventGen for OtherElement<'_> {
         let mut output_el = e.clone();
         if has_html {
             output_el.remove_attrs(&["html", "html-style"]);
-            remove_text_layout(&mut output_el);
+            if !(output_el.has_attr("text") || output_el.has_attr("md")) {
+                for attr in TEXT_LAYOUT_ATTRS.iter().chain(&["text-style"]) {
+                    output_el.pop_attr(attr);
+                }
+                for class in TEXT_LAYOUT_CLASSES {
+                    output_el.pop_class(class);
+                }
+            }
         }
         if !nested_html.is_empty()
             && inner.iter().all(|events| {
@@ -591,26 +598,6 @@ impl Element {
         }
 
         Ok(events)
-    }
-
-    /// For an element with an `html` attribute, return an equivalent `html` element
-    /// (with its content) to be generated relative to this one.
-    ///
-    /// `html-style` is the `style` of the generated element.
-    fn html_from_attr(&self) -> Result<Option<(Element, InputList)>> {
-        let Some(html) = self.get_attr("html") else {
-            return Ok(None);
-        };
-        let content: InputList = html.parse()?;
-        let mut el = Element::new("html", &[]);
-        el.order_index = self.order_index.clone();
-        el.src_line = self.src_line;
-
-        if let Some(style) = self.get_attr("html-style") {
-            el.set_style_from(style);
-        }
-        inherit_text_layout(self, &mut el)?;
-        Ok(Some((el, content)))
     }
 
     pub fn set_indent(&mut self, indent: usize) {

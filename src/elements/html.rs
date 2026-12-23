@@ -1,12 +1,15 @@
 use super::Element;
 use super::containers::is_graphics_element;
+use crate::Error;
 use crate::context::{ElementMap, TransformerContext};
 use crate::document::{EventKind, InputList, OutputList};
-use crate::elements::text::position_relative_box;
+use crate::elements::text::get_text_position;
 use crate::errors::Result;
+use crate::geometry::{ElementLoc, LocSpec};
 use crate::style::ContextTheme;
 use crate::transform::EventGen;
-use crate::types::StyleMap;
+use crate::types::{ElRef, StyleMap};
+use crate::utils::fstr;
 
 /// The `<html>` element is a convenience wrapper generating a `<foreignObject>`
 /// containing a single XHTML `<div>`, with the `<html>` element's own content
@@ -156,9 +159,31 @@ impl HtmlElement<'_> {
     }
 }
 
+impl Element {
+    /// For an element with an `html` attribute, return an equivalent `html` element
+    /// (with its content) to be generated relative to this one.
+    ///
+    /// `html-style` is the `style` of the generated element.
+    pub(super) fn html_from_attr(&self) -> Result<Option<(Element, InputList)>> {
+        let Some(html) = self.get_attr("html") else {
+            return Ok(None);
+        };
+        let content: InputList = html.parse()?;
+        let mut el = Element::new("html", &[]);
+        el.order_index = self.order_index.clone();
+        el.src_line = self.src_line;
+
+        if let Some(style) = self.get_attr("html-style") {
+            el.set_style_from(style);
+        }
+        inherit_text_layout(self, &mut el)?;
+        Ok(Some((el, content)))
+    }
+}
+
 /// Elements where a nested `<html>` element is 'attached' to the element, being
 /// generated following it, as though with a `rel` attribute referencing it.
-pub fn accepts_html_child(el: &Element) -> bool {
+fn accepts_html_child(el: &Element) -> bool {
     match el.name() {
         // `text` content is the text itself, and `reuse` content isn't used
         "text" | "reuse" => false,
@@ -168,13 +193,14 @@ pub fn accepts_html_child(el: &Element) -> bool {
     }
 }
 
-const TEXT_LAYOUT_ATTRS: [&str; 5] = ["text-loc", "text-dx", "text-dy", "text-dxy", "text-offset"];
-const TEXT_LAYOUT_CLASSES: [&str; 2] = ["d-text-inside", "d-text-outside"];
+pub(super) const TEXT_LAYOUT_ATTRS: [&str; 5] =
+    ["text-loc", "text-dx", "text-dy", "text-dxy", "text-offset"];
+pub(super) const TEXT_LAYOUT_CLASSES: [&str; 2] = ["d-text-inside", "d-text-outside"];
 
 /// Give an `html` element attached to `shape` the text positioning and
 /// `text-style` of the shape, as would apply to the shape's own text.
 /// Values set on the `html` element itself take priority.
-pub fn inherit_text_layout(shape: &Element, html: &mut Element) -> Result<()> {
+fn inherit_text_layout(shape: &Element, html: &mut Element) -> Result<()> {
     for attr in TEXT_LAYOUT_ATTRS {
         if let Some(value) = shape.get_attr(attr) {
             html.set_default_attr(attr, value);
@@ -194,16 +220,93 @@ pub fn inherit_text_layout(shape: &Element, html: &mut Element) -> Result<()> {
     Ok(())
 }
 
-/// Remove the values used by `inherit_text_layout()` from a shape, unless it
-/// has text of its own which will make use of them.
-pub fn remove_text_layout(shape: &mut Element) {
-    if shape.has_attr("text") || shape.has_attr("md") {
-        return;
+/// Position a box-like element (i.e. `html`) relative to a reference element,
+/// using the same `rel`, `text-loc`, `text-dx` etc. semantics as `text`.
+///
+/// The reference is either given explicitly, or taken from the element's `rel`
+/// attribute; if neither is present the element is left for normal layout.
+///
+/// Without any size, the element fills the bounding box of the reference.
+/// Otherwise the element is placed with its `text-loc` anchor at the matching
+/// point of the reference - inside the reference, or outside (so the box
+/// touches the point from the opposite side) as for text.
+///
+/// Returns the location (e.g. `tl`, `c`) at which content should be anchored
+/// within the element, if one applies: always for relative elements (default
+/// `c`, as for text), otherwise only if `text-loc` is given.
+fn position_relative_box(
+    element: &mut Element,
+    ref_element: Option<&Element>,
+    ctx: &impl ElementMap,
+) -> Result<Option<String>> {
+    let ref_element = match ref_element {
+        Some(r) => r,
+        None => {
+            let Some(ref_str) = element.pop_attr("rel") else {
+                return element
+                    .pop_attr("text-loc")
+                    .map(|loc| match loc.parse::<ElementLoc>()? {
+                        ElementLoc::LocSpec(ls) => Ok(box_loc_name(ls, false)),
+                        ElementLoc::LineOffset(_) => Ok("c".to_string()),
+                    })
+                    .transpose();
+            };
+            let elref: ElRef = ref_str.parse()?;
+            ctx.get_element(&elref)
+                .ok_or_else(|| Error::Reference(elref))?
+        }
+    };
+
+    let (x, y, outside, text_loc, _) = get_text_position(element, Some(ref_element), ctx)?;
+    // a length along a line has no anchor sides, so is treated as centered
+    let box_loc_for = |flip| match text_loc {
+        ElementLoc::LocSpec(ls) => box_loc_name(ls, flip),
+        ElementLoc::LineOffset(_) => "c".to_string(),
+    };
+
+    if !element.has_attr("width") && !element.has_attr("height") {
+        let bbox = ref_element
+            .bbox()?
+            .ok_or_else(|| Error::MissingBBox(element.to_string()))?;
+        element.set_attr("x", &fstr(bbox.x1()));
+        element.set_attr("y", &fstr(bbox.y1()));
+        element.set_attr("width", &fstr(bbox.width()));
+        element.set_attr("height", &fstr(bbox.height()));
+        return Ok(Some(box_loc_for(false)));
     }
-    for attr in TEXT_LAYOUT_ATTRS.iter().chain(&["text-style"]) {
-        shape.pop_attr(attr);
+
+    let box_loc = box_loc_for(outside);
+    element.set_attr("x", &fstr(x));
+    element.set_attr("y", &fstr(y));
+    element.set_attr("xy-loc", &box_loc);
+    Ok(Some(box_loc))
+}
+
+/// Short name (e.g. `tl`, `b`, `c`) for the sides of a box touched by `ls`,
+/// or the opposite sides if `flip` is set.
+fn box_loc_name(ls: LocSpec, flip: bool) -> String {
+    let (mut top, mut bottom) = (ls.is_top(), ls.is_bottom());
+    let (mut left, mut right) = (ls.is_left(), ls.is_right());
+    if flip {
+        std::mem::swap(&mut top, &mut bottom);
+        std::mem::swap(&mut left, &mut right);
     }
-    for class in TEXT_LAYOUT_CLASSES {
-        shape.pop_class(class);
+    let vert = if top {
+        "t"
+    } else if bottom {
+        "b"
+    } else {
+        ""
+    };
+    let horiz = if left {
+        "l"
+    } else if right {
+        "r"
+    } else {
+        ""
+    };
+    match format!("{vert}{horiz}").as_str() {
+        "" => "c".to_string(),
+        loc => loc.to_string(),
     }
 }
