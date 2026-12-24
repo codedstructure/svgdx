@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0 - 2026-12-24]
+
 - Improved: support for including inner `svg` elements with the input documen.
   These still rely on the presence or absence of the `xmlns` attribute to
   indicate whether to process internal elements (i.e. svgdx) or not (i.e.
@@ -31,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Changed: including the stdlib is now opt-out; the `--stdlib` flag has been
   removed and a `--no-stdlib` flag has been added.
+
+- Editor: additional 'full' layouts; various fixes.
 
 ## [0.34.1 - 2026-11-14]
 
