@@ -1,12 +1,16 @@
 use std::io::{BufRead, Write};
 
-use super::{EventKind, EventMeta, InputEvent, InputList, OutputList, RawElement, Spacing};
+use super::{
+    Comment, EventKind, EventMeta, InputEvent, InputList, OutputList, RawElement, Spacing,
+};
 use crate::errors::{Error, Result};
 use crate::types::OrderIndex;
 
 use quick_xml::escape::{minimal_escape, unescape};
 use quick_xml::events::attributes::Attribute;
-use quick_xml::events::{BytesCData, BytesEnd, BytesStart, BytesText, Event as XmlEvent};
+use quick_xml::events::{
+    BytesCData, BytesComment, BytesEnd, BytesStart, BytesText, Event as XmlEvent,
+};
 use quick_xml::{Reader, Writer};
 
 // Type wrapper to avoid leaking XmlEvent from this module
@@ -56,7 +60,7 @@ impl TryFrom<XmlEvent<'_>> for EventKind {
             }
             XmlEvent::Comment(c) => {
                 let content = c.into_inner().to_string();
-                EventKind::Comment(content)
+                EventKind::Comment(Comment::new(content)?)
             }
             other => EventKind::Other(RawXmlEvent(other.into_owned())),
         };
@@ -79,7 +83,10 @@ impl<'a> From<EventKind> for XmlEvent<'a> {
         match svg_ev {
             EventKind::Empty(e) => XmlEvent::Empty(e.into()),
             EventKind::Start(e) => XmlEvent::Start(e.into()),
-            EventKind::Comment(content) => XmlEvent::Comment(BytesText::from_escaped(content)),
+            EventKind::Comment(content) => {
+                // safety: `content` is a valid BytesComment value
+                XmlEvent::Comment(BytesComment::new(content.as_str()).unwrap().into_owned())
+            }
             EventKind::Text(content) => {
                 XmlEvent::Text(BytesText::from_escaped(minimal_escape(content)))
             }

@@ -6,11 +6,30 @@ use std::ops::{Index, Range};
 use std::str::FromStr;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Comment(String);
+
+impl Comment {
+    pub fn new(content: impl Into<String>) -> Result<Self> {
+        let content = content.into();
+        if content.contains("-->") {
+            return Err(Error::Document(
+                "XML comment content cannot contain '-->'".to_owned(),
+            ));
+        }
+        Ok(Self(content))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EventKind {
     Empty(RawElement),
     Start(RawElement),
     End(String),
-    Comment(String),
+    Comment(Comment),
     Text(String),
     CData(String),
     /// before the next emitted XML event, insert this whitespace type
@@ -475,6 +494,21 @@ impl Spacing {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn comment_rejects_comment_end_sequence() {
+        assert!(Comment::new("valid").is_ok());
+        assert!(matches!(
+            Comment::new("invalid --> comment"),
+            Err(Error::Document(_))
+        ));
+    }
+
+    #[test]
+    fn comment_as_str() {
+        let comment = Comment::new("a comment").unwrap();
+        assert_eq!(comment.as_str(), "a comment");
+    }
 
     fn reformat_to_string(input: &str) -> String {
         let output = InputList::from_str(input).unwrap().reformat();

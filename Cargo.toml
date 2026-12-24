@@ -18,7 +18,7 @@ server = ["http", "httparse", "json", "tokio", "open"]
 json = ["serde", "serde_json"]
 
 [dependencies]
-quick-xml = "0.42"
+quick-xml = "0.43"
 rand = { version = "0.10", default-features = false }
 rand_pcg = "0.10"
 

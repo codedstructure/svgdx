@@ -1,4 +1,4 @@
-use super::{EventKind, InputEvent, InputList, RawElement, Spacing};
+use super::{Comment, EventKind, InputEvent, InputList, RawElement, Spacing};
 use crate::elements::Element;
 use crate::errors::{Error, Result};
 use crate::types::OrderIndex;
@@ -11,7 +11,7 @@ pub enum Tag {
     Leaf(Element, Spacing), // element, leading spacing
     /// Comment tags need the source line and ordering information because they don't
     /// have a backing `SvgElement`, but still participate in same/next-line spacing.
-    Comment(OrderIndex, usize, String, Spacing), // comment, line number, leading spacing
+    Comment(OrderIndex, usize, Comment, Spacing), // comment, line number, leading spacing
     /// Tag::Spacing only occurs when a sliced event list ends with whitespace after
     /// its last real tag. We keep it as a tag so containers can still emit that
     /// spacing before a later outer closing tag such as `</g>` or `</defs>`.

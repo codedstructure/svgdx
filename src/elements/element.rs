@@ -6,7 +6,7 @@ use super::{
     SvgElement, ThemesElement, VarElement, is_connector, is_container_element, process_text_attr,
 };
 use crate::context::{ContextView, ElementMap, TransformerContext};
-use crate::document::{EventKind, InputList, OutputList, Spacing};
+use crate::document::{Comment, EventKind, InputList, OutputList, Spacing};
 use crate::elements::html::{TEXT_LAYOUT_ATTRS, TEXT_LAYOUT_CLASSES};
 use crate::errors::{Error, Result};
 use crate::expr::eval_attr;
@@ -533,11 +533,11 @@ impl Element {
             //
             // Replace double quote with backtick to avoid messy XML entity conversion
             // (i.e. &quot; or &apos; if single quotes were used)
-            events.push(EventKind::Comment(
+            events.push(EventKind::Comment(Comment::new(
                 format!(" {} ", self.original)
                     .replace('"', "`")
                     .replace(['<', '>'], ""),
-            ));
+            )?));
             events.push(Spacing::LineBreak);
         }
 
@@ -545,13 +545,13 @@ impl Element {
         if let Some(comment) = self.get_attr("_") {
             // Expressions in comments are evaluated
             let value = eval_attr(comment, ctx)?;
-            events.push(EventKind::Comment(format!(" {value} ")));
+            events.push(EventKind::Comment(Comment::new(format!(" {value} "))?));
             events.push(Spacing::LineBreak);
         }
 
         // 'Raw' comment: no evaluation of expressions occurs here
         if let Some(comment) = self.get_attr("__") {
-            events.push(EventKind::Comment(format!(" {comment} ")));
+            events.push(EventKind::Comment(Comment::new(format!(" {comment} "))?));
             events.push(Spacing::LineBreak);
         }
 
