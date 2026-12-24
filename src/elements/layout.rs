@@ -1,7 +1,7 @@
 use std::f32::consts::{FRAC_1_SQRT_2, SQRT_2};
 use std::str::FromStr;
 
-use super::SvgElement;
+use super::Element;
 use crate::constants::{
     ELREF_ID_PREFIX, ELREF_NEXT, ELREF_PREVIOUS, RELPOS_SEP, SCALARSPEC_SEP, VAR_PREFIX,
 };
@@ -80,7 +80,7 @@ pub(crate) fn expand_single_relspec(value: &str, ctx: &impl ElementMap) -> Strin
 fn split_relspec<'a, 'b>(
     input: &'b str,
     ctx: &'a impl ElementMap,
-) -> Result<(Option<&'a SvgElement>, &'b str)> {
+) -> Result<(Option<&'a Element>, &'b str)> {
     if let Ok((elref, remain)) = extract_elref(input) {
         if let Some(el) = ctx.get_element(&elref) {
             // Note: essential we don't trim `remain` - if it starts
@@ -96,7 +96,7 @@ fn split_relspec<'a, 'b>(
 
 // Elements which have a bounding box, including graphical elements
 // and selected containers.
-pub fn is_layout_element(el: &SvgElement) -> bool {
+pub fn is_layout_element(el: &Element) -> bool {
     matches!(
         el.name(),
         "circle"
@@ -123,7 +123,7 @@ pub fn is_layout_element(el: &SvgElement) -> bool {
 }
 
 // Elements wh
-impl SvgElement {
+impl Element {
     pub fn has_pos_attrs(&self) -> bool {
         for key in [
             "x", "y", "cx", "cy", "x1", "y1", "x2", "y2", "xy", "cxy", "xy1", "xy2", "dxy", "dx",
@@ -182,7 +182,7 @@ impl SvgElement {
             force_origin = true;
         }
         eval_pos_attributes(self, ctx, force_origin)?;
-        Position::try_from(self as &SvgElement)
+        Position::try_from(self as &Element)
     }
 
     // Adjust position for content bbox of g/use elements
@@ -659,7 +659,7 @@ impl SvgElement {
     }
 }
 
-fn position_from_bbox(element: &mut SvgElement, bb: &BoundingBox, inscribe: bool) {
+fn position_from_bbox(element: &mut Element, bb: &BoundingBox, inscribe: bool) {
     let width = bb.width();
     let height = bb.height();
     let (cx, cy) = bb.center();
@@ -701,7 +701,7 @@ fn position_from_bbox(element: &mut SvgElement, bb: &BoundingBox, inscribe: bool
     }
 }
 
-fn resolve_size_delta(element: &mut SvgElement) {
+fn resolve_size_delta(element: &mut Element) {
     // assumes "width"/"height"/"r"/"rx"/"ry" are numeric if present
     let (w, h) = match element.name() {
         "circle" => {
@@ -755,7 +755,7 @@ fn eval_size_attr(name: &str, value: &str, ctx: &impl ElementMap) -> Result<Stri
 }
 
 fn eval_pos_attr(
-    element: &SvgElement,
+    element: &Element,
     name: &str,
     value: &str,
     ctx: &impl ElementMap,
@@ -783,7 +783,7 @@ fn eval_pos_attr(
 }
 
 fn pos_attr_helper(
-    element: &SvgElement,
+    element: &Element,
     ref_layout: &LayoutRef,
     ctx: &impl ElementMap,
     remain: &str,
@@ -843,7 +843,7 @@ fn pos_attr_helper(
     Ok(fstr(v).to_string())
 }
 
-fn is_size_attr(element: &SvgElement, name: &str) -> bool {
+fn is_size_attr(element: &Element, name: &str) -> bool {
     if element.name() == "text" || element.name() == "point" {
         return false;
     }
@@ -853,7 +853,7 @@ fn is_size_attr(element: &SvgElement, name: &str) -> bool {
     size_attr
 }
 
-fn eval_size_attributes(element: &mut SvgElement, ctx: &impl ElementMap) -> Result<()> {
+fn eval_size_attributes(element: &mut Element, ctx: &impl ElementMap) -> Result<()> {
     for (key, value) in element.get_attrs() {
         if is_size_attr(element, &key) {
             let computed = eval_size_attr(&key, &value, ctx)?;
@@ -866,7 +866,7 @@ fn eval_size_attributes(element: &mut SvgElement, ctx: &impl ElementMap) -> Resu
 }
 
 fn eval_pos_attributes(
-    element: &mut SvgElement,
+    element: &mut Element,
     ctx: &impl ElementMap,
     force_origin: bool,
 ) -> Result<()> {
@@ -890,7 +890,7 @@ fn is_pos_attr(name: &str) -> bool {
 
 /// Split a compound attribute (e.g. `wh`) into two component attributes
 /// (e.g. `width` and `height`), if present.
-fn expand_pair(el: &mut SvgElement, compound: &str, first: &str, second: &str) {
+fn expand_pair(el: &mut Element, compound: &str, first: &str, second: &str) {
     if let Some(value) = el.pop_attr(compound) {
         let (a, b) = split_compound_attr(&value);
         el.set_default_attr(first, &a);
@@ -898,7 +898,7 @@ fn expand_pair(el: &mut SvgElement, compound: &str, first: &str, second: &str) {
     }
 }
 
-fn expand_compound_size(el: &mut SvgElement) {
+fn expand_compound_size(el: &mut Element) {
     expand_pair(el, "wh", "width", "height");
     if el.name() == "ellipse" {
         expand_pair(el, "rxy", "rx", "ry");
@@ -908,7 +908,7 @@ fn expand_compound_size(el: &mut SvgElement) {
 
 /// switch from x+y to another set of position attributes based on xy-loc
 /// e.g. xy="#o@b 2 3" + xy-loc="t" -> cx="#o@b 2", y1="#o@b 3"
-fn expand_pos_from_loc(el: &mut SvgElement, xy_loc: &str) -> Result<()> {
+fn expand_pos_from_loc(el: &mut Element, xy_loc: &str) -> Result<()> {
     let x = el
         .pop_attr("x")
         .ok_or_else(|| Error::MissingAttr("x".into()))?;
@@ -941,7 +941,7 @@ fn expand_pos_from_loc(el: &mut SvgElement, xy_loc: &str) -> Result<()> {
 // xy="#o" -> x="#o", y="#o"
 // xy="#o 2" -> x="#o 2", y="#o 2"
 // xy="#o 2 4" -> x="#o 2", y="#o 4"
-fn expand_compound_pos(el: &mut SvgElement) {
+fn expand_compound_pos(el: &mut Element) {
     expand_pair(el, "xy", "x", "y"); // assumes any dirspec already extracted
     expand_pair(el, "cxy", "cx", "cy");
     expand_pair(el, "xy1", "x1", "y1");
@@ -959,22 +959,22 @@ mod tests {
 
     use super::*;
 
-    struct FixedBBoxContext(BoundingBox, SvgElement);
+    struct FixedBBoxContext(BoundingBox, Element);
 
     impl ElementMap for FixedBBoxContext {
-        fn set_current_element(&mut self, _el: &SvgElement) {}
+        fn set_current_element(&mut self, _el: &Element) {}
 
-        fn get_element(&self, _id: &ElRef) -> Option<&SvgElement> {
+        fn get_element(&self, _id: &ElRef) -> Option<&Element> {
             Some(&self.1)
         }
 
-        fn get_element_bbox(&self, _el: &SvgElement) -> Result<Option<BoundingBox>> {
+        fn get_element_bbox(&self, _el: &Element) -> Result<Option<BoundingBox>> {
             Ok(Some(self.0))
         }
     }
 
     fn pos_attr_helper(
-        element: &SvgElement,
+        element: &Element,
         remain: &str,
         bbox: &BoundingBox,
         attr_ss: ScalarSpec,
@@ -1028,7 +1028,7 @@ mod tests {
 
         ctx.add(
             "abc",
-            SvgElement::new(
+            Element::new(
                 "rect",
                 &[
                     (String::from("x"), String::from("0")),
@@ -1055,7 +1055,7 @@ mod tests {
 
     #[test]
     fn test_eval_pos_edge() {
-        let element = SvgElement::new("rect", &[]);
+        let element = Element::new("rect", &[]);
         let bbox = BoundingBox::new(0.0, 0.0, 100.0, 100.0);
 
         // Test with edge positioning
@@ -1092,7 +1092,7 @@ mod tests {
 
     #[test]
     fn test_eval_pos_loc() {
-        let element = SvgElement::new("rect", &[]);
+        let element = Element::new("rect", &[]);
         let bbox = BoundingBox::new(0.0, 0.0, 100.0, 100.0);
 
         // Test with location positioning
@@ -1114,7 +1114,7 @@ mod tests {
 
     #[test]
     fn test_expand_pos_from_loc() {
-        let mut element = SvgElement::new("text", &[("xy".into(), "#abc@b 2 3".into())]);
+        let mut element = Element::new("text", &[("xy".into(), "#abc@b 2 3".into())]);
         expand_compound_pos(&mut element);
         assert_eq!(element.get_attr("x").unwrap(), "#abc@b 2");
         assert_eq!(element.get_attr("y").unwrap(), "#abc@b 3");
@@ -1126,7 +1126,7 @@ mod tests {
 
     #[test]
     fn test_force_origin() {
-        let element = SvgElement::new("rect", &[]);
+        let element = Element::new("rect", &[]);
         let bbox = BoundingBox::new(0.0, 0.0, 100.0, 100.0);
 
         let result = pos_attr_helper(&element, " 7", &bbox, ScalarSpec::Cx, false);
@@ -1150,7 +1150,7 @@ mod tests {
 
     #[test]
     fn test_eval_pos_invalid() {
-        let element = SvgElement::new("rect", &[]);
+        let element = Element::new("rect", &[]);
         let bbox = BoundingBox::new(0.0, 0.0, 100.0, 100.0);
 
         // empty should be fine
@@ -1172,26 +1172,26 @@ mod tests {
 
     #[derive(Default)]
     struct TestContext {
-        elements: HashMap<String, SvgElement>,
+        elements: HashMap<String, Element>,
     }
 
     impl ElementMap for TestContext {
-        fn set_current_element(&mut self, _el: &SvgElement) {}
+        fn set_current_element(&mut self, _el: &Element) {}
 
-        fn get_element(&self, id: &ElRef) -> Option<&SvgElement> {
+        fn get_element(&self, id: &ElRef) -> Option<&Element> {
             if let ElRef::Id(id) = id {
                 return self.elements.get(id);
             }
             None
         }
 
-        fn get_element_bbox(&self, el: &SvgElement) -> Result<Option<BoundingBox>> {
+        fn get_element_bbox(&self, el: &Element) -> Result<Option<BoundingBox>> {
             el.bbox()
         }
     }
 
     impl TestContext {
-        fn add(&mut self, id: &str, element: SvgElement) {
+        fn add(&mut self, id: &str, element: Element) {
             self.elements.insert(id.to_owned(), element);
         }
     }
@@ -1202,7 +1202,7 @@ mod tests {
 
         ctx.add(
             "abc",
-            SvgElement::new(
+            Element::new(
                 "rect",
                 &[
                     (String::from("x"), String::from("0")),
@@ -1222,7 +1222,7 @@ mod tests {
 
         ctx.add(
             "line1",
-            SvgElement::new(
+            Element::new(
                 "line",
                 &[
                     (String::from("x1"), String::from("0")),

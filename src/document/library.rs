@@ -1,4 +1,4 @@
-use crate::elements::SvgElement;
+use crate::elements::Element;
 use crate::errors::{Error, Result};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -8,7 +8,7 @@ use crate::document::InputList;
 
 struct LibraryCache {
     /// element id -> SvgElement mapping for fragments in this library
-    id_map: HashMap<String, SvgElement>,
+    id_map: HashMap<String, Element>,
     /// element id -> fragment index
     fragment_map: HashMap<String, usize>,
 }
@@ -52,7 +52,7 @@ impl std::fmt::Debug for Library {
 }
 
 impl Library {
-    pub fn lookup(&self, id: &str) -> Option<&SvgElement> {
+    pub fn lookup(&self, id: &str) -> Option<&Element> {
         self.cache.get_or_init(|| self.build_cache()).id_map.get(id)
     }
 
@@ -105,7 +105,7 @@ impl Library {
                     continue;
                 };
 
-                if let Ok(mut el) = SvgElement::try_from(event.clone()) {
+                if let Ok(mut el) = Element::try_from(event.clone()) {
                     el.library = Some(self.name.clone());
                     el.set_event_range((
                         event.meta.index,

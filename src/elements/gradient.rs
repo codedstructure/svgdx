@@ -25,7 +25,7 @@
 //! Both linearGradient and radialGradient also support `rotate`, which expands to
 //! a centred objectBoundingBox rotation via `gradientTransform`.
 
-use super::SvgElement;
+use super::Element;
 use crate::Error;
 use crate::context::TransformerContext;
 use crate::document::{EventKind, OutputList, Spacing};
@@ -100,13 +100,13 @@ impl std::str::FromStr for GradStopList {
     }
 }
 
-fn stop_elements(stops: &str) -> Result<Vec<SvgElement>> {
+fn stop_elements(stops: &str) -> Result<Vec<Element>> {
     let mut new_inner = Vec::new();
     let stop_list: GradStopList = stops
         .parse()
         .map_err(|e| Error::Parse(format!("stops: {e}")))?;
     for stop in stop_list.stops {
-        let mut stop_el = SvgElement::new(
+        let mut stop_el = Element::new(
             "stop",
             &[
                 ("offset".into(), stop.offset.to_string()),
@@ -121,7 +121,7 @@ fn stop_elements(stops: &str) -> Result<Vec<SvgElement>> {
     Ok(new_inner)
 }
 
-fn apply_gradient_rotation(el: &mut SvgElement) -> Result<()> {
+fn apply_gradient_rotation(el: &mut Element) -> Result<()> {
     let Some(angle) = el.pop_attr("rotate") else {
         return Ok(());
     };
@@ -138,7 +138,7 @@ fn apply_gradient_rotation(el: &mut SvgElement) -> Result<()> {
     Ok(())
 }
 
-pub struct GradientElement<'a>(pub &'a SvgElement);
+pub struct GradientElement<'a>(pub &'a Element);
 
 impl EventGen for GradientElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
@@ -182,7 +182,7 @@ impl EventGen for GradientElement<'_> {
     }
 }
 
-fn linear_gradient_line(el: &SvgElement) -> Result<SvgElement> {
+fn linear_gradient_line(el: &Element) -> Result<Element> {
     let mut new_el = el.clone();
     let origin: Option<(f32, f32)> = {
         let x1 = new_el.get_attr("x1").map(strp_length).transpose()?;

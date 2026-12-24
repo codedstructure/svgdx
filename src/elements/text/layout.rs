@@ -1,8 +1,8 @@
 use crate::context::ElementMap;
-use crate::elements::SvgElement;
+use crate::elements::Element;
 use crate::elements::line_offset::get_point_along_linelike_el;
 use crate::errors::{Error, Result};
-use crate::geometry::{ElementLoc, LocSpec};
+use crate::geometry::ElementLoc;
 use crate::types::ElRef;
 use crate::utils::{attr_split_cycle, fstr, parse_float};
 
@@ -33,9 +33,9 @@ fn get_text_value(text_value: &str) -> String {
     result
 }
 
-fn get_text_position(
-    element: &mut SvgElement,
-    ref_element: Option<&SvgElement>,
+pub fn get_text_position(
+    element: &mut Element,
+    ref_element: Option<&Element>,
     ctx: &impl ElementMap,
 ) -> Result<(f32, f32, bool, ElementLoc, Vec<String>)> {
     let mut t_dx = 0.;
@@ -68,7 +68,11 @@ fn get_text_position(
         && matches!(element.name(), "text" | "html")
         && let Some(ref_str) = element.pop_attr("rel")
     {
-        text_ref_element = resolve_rel(&ref_str, ctx)?;
+        let elref: ElRef = ref_str.parse()?;
+        text_ref_element = ctx
+            .get_element(&elref)
+            .ok_or_else(|| Error::Reference(elref))?
+            .clone();
     }
 
     let mut text_classes = vec!["d-text".to_owned()];
@@ -142,109 +146,10 @@ fn get_text_position(
     Ok((tdx, tdy, outside, text_anchor, text_classes))
 }
 
-fn resolve_rel(ref_str: &str, ctx: &impl ElementMap) -> Result<SvgElement> {
-    let elref: ElRef = ref_str.parse()?;
-    Ok(ctx
-        .get_element(&elref)
-        .ok_or_else(|| Error::Reference(elref))?
-        .clone())
-}
-
-/// Short name (e.g. `tl`, `b`, `c`) for the sides of a box touched by `ls`,
-/// or the opposite sides if `flip` is set.
-fn box_loc_name(ls: LocSpec, flip: bool) -> String {
-    let (mut top, mut bottom) = (ls.is_top(), ls.is_bottom());
-    let (mut left, mut right) = (ls.is_left(), ls.is_right());
-    if flip {
-        std::mem::swap(&mut top, &mut bottom);
-        std::mem::swap(&mut left, &mut right);
-    }
-    let vert = if top {
-        "t"
-    } else if bottom {
-        "b"
-    } else {
-        ""
-    };
-    let horiz = if left {
-        "l"
-    } else if right {
-        "r"
-    } else {
-        ""
-    };
-    match format!("{vert}{horiz}").as_str() {
-        "" => "c".to_string(),
-        loc => loc.to_string(),
-    }
-}
-
-/// Position a box-like element (i.e. `html`) relative to a reference element,
-/// using the same `rel`, `text-loc`, `text-dx` etc. semantics as `text`.
-///
-/// The reference is either given explicitly, or taken from the element's `rel`
-/// attribute; if neither is present the element is left for normal layout.
-///
-/// Without any size, the element fills the bounding box of the reference.
-/// Otherwise the element is placed with its `text-loc` anchor at the matching
-/// point of the reference - inside the reference, or outside (so the box
-/// touches the point from the opposite side) as for text.
-///
-/// Returns the location (e.g. `tl`, `c`) at which content should be anchored
-/// within the element, if one applies: always for relative elements (default
-/// `c`, as for text), otherwise only if `text-loc` is given.
-pub fn position_relative_box(
-    element: &mut SvgElement,
-    ref_element: Option<&SvgElement>,
-    ctx: &impl ElementMap,
-) -> Result<Option<String>> {
-    let resolved;
-    let ref_element = match ref_element {
-        Some(r) => r,
-        None => {
-            let Some(ref_str) = element.pop_attr("rel") else {
-                return element
-                    .pop_attr("text-loc")
-                    .map(|loc| match loc.parse::<ElementLoc>()? {
-                        ElementLoc::LocSpec(ls) => Ok(box_loc_name(ls, false)),
-                        ElementLoc::LineOffset(_) => Ok("c".to_string()),
-                    })
-                    .transpose();
-            };
-            resolved = resolve_rel(&ref_str, ctx)?;
-            &resolved
-        }
-    };
-
-    let (x, y, outside, text_loc, _) = get_text_position(element, Some(ref_element), ctx)?;
-    // a length along a line has no anchor sides, so is treated as centered
-    let box_loc_for = |flip| match text_loc {
-        ElementLoc::LocSpec(ls) => box_loc_name(ls, flip),
-        ElementLoc::LineOffset(_) => "c".to_string(),
-    };
-
-    if !element.has_attr("width") && !element.has_attr("height") {
-        let bbox = ref_element
-            .bbox()?
-            .ok_or_else(|| Error::MissingBBox(element.to_string()))?;
-        element.set_attr("x", &fstr(bbox.x1()));
-        element.set_attr("y", &fstr(bbox.y1()));
-        element.set_attr("width", &fstr(bbox.width()));
-        element.set_attr("height", &fstr(bbox.height()));
-        return Ok(Some(box_loc_for(false)));
-    }
-
-    let box_loc = box_loc_for(outside);
-    element.set_attr("x", &fstr(x));
-    element.set_attr("y", &fstr(y));
-    element.set_attr("xy-loc", &box_loc);
-    Ok(Some(box_loc))
-}
-
 pub fn process_text_attr(
-    element: &SvgElement,
+    element: &Element,
     ctx: &impl ElementMap,
-) -> Result<(SvgElement, Vec<SvgElement>)> {
+) -> Result<(Element, Vec<Element>)> {
     // Different conversions from line count to first-line offset based on whether
     // top, center, or bottom justification.
     const WRAP_DOWN: fn(usize, f32) -> f32 = |_count, _spacing| 0.;
@@ -345,7 +250,7 @@ pub fn process_text_attr(
     let mut text_elem = if orig_elem.name() == "text" {
         orig_elem.clone()
     } else {
-        SvgElement::new("text", &[])
+        Element::new("text", &[])
     };
     text_elem.set_attr("x", &x_str);
     text_elem.set_attr("y", &y_str);
@@ -466,7 +371,7 @@ pub fn process_text_attr(
             (_, _, _) => WRAP_MID,
         };
 
-        let mut tspan_elem = SvgElement::new("tspan", &[]);
+        let mut tspan_elem = Element::new("tspan", &[]);
         if let Some(ref style) = text_style {
             tspan_elem.set_style_from(style);
         }

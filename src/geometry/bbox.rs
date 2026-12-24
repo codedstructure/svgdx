@@ -3,9 +3,8 @@ use crate::geometry::{LocSpec, ScalarSpec, TrblLength};
 
 /// `BoundingBox` defines an axis-aligned rectangular region is user coordinates.
 ///
-/// Many (not all) `SvgElement` instances will have a corresponding
-/// `BoundingBox`, indicating the position and size of the rendered
-/// element.
+/// Many (not all) `Element` instances will have a corresponding `BoundingBox`,
+/// indicating the position and size of the rendered element.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BoundingBox {
     // invariant: x1 <= x2, y1 <= y2

@@ -126,6 +126,69 @@ fn test_internal_svg() {
 }
 
 #[test]
+fn test_inner_svg_content_processing_by_xmlns() {
+    // inner svg elements are laid out like a rect; content is only processed
+    // if there is no xmlns attribute, and in both cases the outer rectangle
+    // provides the bbox.
+    let template = |attrs: &str| {
+        format!(
+            r#"<svg><config border="0" auto-style-mode="none"/><svg{attrs} wh="50 20"><rect wh="100" text="x"/></svg></svg>"#
+        )
+    };
+    let output = transform_str_default(template(r#" xmlns="http://www.w3.org/2000/svg""#)).unwrap();
+    assert_contains!(output, r#"viewBox="0 0 50 20""#);
+    assert_contains!(output, r#"<rect wh="100" text="x"/>"#);
+    assert_contains!(output, r#"width="50" height="20""#);
+
+    let output = transform_str_default(template("")).unwrap();
+    assert_contains!(output, r#"viewBox="0 0 50 20""#);
+    assert_contains!(output, r#"<svg width="50" height="20">"#);
+    assert_contains!(output, r#"<rect width="100" height="100"/>"#);
+}
+
+#[test]
+fn test_inner_svg_relative_layout() {
+    let input = r#"<svg><config border="0"/><rect id="a" wh="10"/><svg xmlns="http://www.w3.org/2000/svg" xy="^|h 5" wh="20"><g/></svg></svg>"#;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(output, r#"viewBox="0 -5 35 20""#);
+    assert_contains!(
+        output,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" x="15" y="-5" width="20" height="20"><g/></svg>"#
+    );
+}
+
+#[test]
+fn test_inner_svg_first_in_group() {
+    // an svg with xmlns as the first child of an element is not a 'real SVG' document
+    let input = r##"<svg><config border="0"/><g id="a"><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect/></svg></g><rect xy="#a|h" wh="5"/></svg>"##;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(output, r#"viewBox="0 0 15 10""#);
+}
+
+#[test]
+fn test_inner_svg_unit_size() {
+    // sizes which aren't plain numbers give no bbox (and no error).
+    let input = r#"<svg><config border="0"/><rect wh="10"/><svg xmlns="http://www.w3.org/2000/svg" width="20cm" height="5"><g/></svg></svg>"#;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(output, r#"viewBox="0 0 10 10""#);
+    assert_contains!(
+        output,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="20cm" height="5"><g/></svg>"#
+    );
+}
+
+#[test]
+fn test_inner_svg_in_specs_reuse() {
+    let input = r##"<svg><config border="0"/>
+<specs><svg id="s" xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle r="3"/></svg></specs>
+<reuse href="#s" x="20" y="5"/>
+</svg>"##;
+    let output = transform_str_default(input).unwrap();
+    assert_contains!(output, r#"<circle r="3"/>"#);
+    assert_contains!(output, r#"viewBox="20 5 10 10""#);
+}
+
+#[test]
 fn test_root_svg_bbox_in_order() {
     let input = r##"
 <svg>

@@ -1,4 +1,4 @@
-use crate::elements::SvgElement;
+use crate::elements::Element;
 use crate::types::{AttrMap, StyleMap};
 use crate::utils::attr_split;
 
@@ -21,7 +21,7 @@ impl ElementMatch {
         self.is_final
     }
 
-    fn matches(&self, el: &SvgElement) -> bool {
+    fn matches(&self, el: &Element) -> bool {
         // early reject if element name doesn't match
         if let Some(match_el) = &self.element
             && el.name() != *match_el
@@ -46,8 +46,8 @@ impl ElementMatch {
     }
 }
 
-impl From<&SvgElement> for ElementMatch {
-    fn from(el: &SvgElement) -> Self {
+impl From<&Element> for ElementMatch {
+    fn from(el: &Element) -> Self {
         // attrs on the defaults element itself or on any
         // child element with name '_' will apply to all
         // element types, subject to `match`.
@@ -79,7 +79,7 @@ impl From<&SvgElement> for ElementMatch {
 #[derive(Debug, Clone, Default)]
 struct Scope {
     vars: HashMap<String, String>,
-    defaults: Vec<(ElementMatch, SvgElement)>,
+    defaults: Vec<(ElementMatch, Element)>,
     /// indicates whether updates from this scope affect siblings
     /// rather than descendants, e.g. `<var>` or `<defaults>`
     pseudo: bool,
@@ -90,7 +90,7 @@ struct Scope {
 }
 
 impl Scope {
-    fn from_element(el: &SvgElement) -> Self {
+    fn from_element(el: &Element) -> Self {
         // TODO: Current behaviour causes variables set in <loop> elements
         // to leak beyond '</loop>', not sure if that is ideal...
         let pseudo = matches!(
@@ -174,7 +174,7 @@ impl ScopeStack {
             .unwrap_or(&mut self.global)
     }
 
-    pub fn set_element_default(&mut self, el: &SvgElement) {
+    pub fn set_element_default(&mut self, el: &Element) {
         let scope = self.target_scope();
         let el_match = ElementMatch::from(el);
         let mut mod_el = el.clone();
@@ -184,7 +184,7 @@ impl ScopeStack {
         scope.defaults.push((el_match, mod_el));
     }
 
-    pub fn apply_defaults(&mut self, el: &mut SvgElement) {
+    pub fn apply_defaults(&mut self, el: &mut Element) {
         // Build up the default element we're going to apply until
         // we hit a `final` match.
         // Later attribute values override earlier ones; classes and
@@ -198,7 +198,7 @@ impl ScopeStack {
             // Slight hack: round-trip text-style through parse/to_string
             // to de-duplicate any styles. This isn't ideal, but `text-style`
             // is just a normal attribute, unlike `style` which is special-cased
-            // in `SvgElement`.
+            // in `Element`.
             ts.parse::<StyleMap>().map(|m| m.to_string()).unwrap_or(ts)
         }
 
@@ -277,13 +277,13 @@ impl ScopeStack {
         self.global.vars.insert(name.to_string(), value.to_string());
     }
 
-    pub fn update_current_scope(&mut self, el: &SvgElement) {
+    pub fn update_current_scope(&mut self, el: &Element) {
         if let Some(scope) = self.stack.last_mut() {
             *scope = Scope::from_element(el);
         }
     }
 
-    pub fn push_element(&mut self, el: &SvgElement) {
+    pub fn push_element(&mut self, el: &Element) {
         let scope = Scope::from_element(el);
         self.stack.push(scope);
     }

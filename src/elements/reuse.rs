@@ -1,4 +1,4 @@
-use super::SvgElement;
+use super::Element;
 use crate::context::TransformerContext;
 use crate::document::OutputList;
 use crate::errors::{Error, Result};
@@ -7,7 +7,7 @@ use crate::types::ElRef;
 use crate::utils::parse_float;
 
 #[derive(Debug, Clone)]
-pub struct ReuseElement<'a>(pub &'a SvgElement);
+pub struct ReuseElement<'a>(pub &'a Element);
 
 impl EventGen for ReuseElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
@@ -88,7 +88,7 @@ impl EventGen for ReuseElement<'_> {
 
         // reuse of a symbol element wraps the resulting content in a new <g> element
         if instance_element.name() == "symbol" {
-            instance_element = SvgElement::new("g", &[]).with_attrs_from(&instance_element);
+            instance_element = Element::new("g", &[]).with_attrs_from(&instance_element);
         }
 
         instance_element.generate_events(context)

@@ -1,7 +1,7 @@
 use super::routing::{self, ConnectMode};
 use super::{Direction, Endpoint, GapSpec, loc_to_dir, points_with_gap};
 use crate::context::ElementMap;
-use crate::elements::SvgElement;
+use crate::elements::Element;
 use crate::errors::{Error, Result};
 use crate::geometry::{BoundingBox, ElementLoc, parse_elref_suffix};
 use crate::types::extract_elref;
@@ -9,7 +9,7 @@ use crate::utils::{attr_split_cycle, fstr, parse_float};
 
 #[derive(Clone)]
 pub struct LineConnector {
-    source_element: SvgElement,
+    source_element: Element,
     start: Endpoint,
     end: Endpoint,
     gap: Option<GapSpec>,
@@ -17,15 +17,15 @@ pub struct LineConnector {
 
 #[allow(clippy::large_enum_variant)]
 pub(crate) enum ElementParseData {
-    El(SvgElement),
-    ElWithLoc(SvgElement, ElementLoc, Option<Direction>),
+    El(Element),
+    ElWithLoc(Element, ElementLoc, Option<Direction>),
     Point(f32, f32),
 }
 
 /// Parsed endpoint: (fixed_point_with_dir, element_with_bbox)
 pub(crate) type ParsedEndpoint = (
     Option<(f32, f32, Option<Direction>)>,
-    Option<(SvgElement, BoundingBox)>,
+    Option<(Element, BoundingBox)>,
 );
 
 /// Result type for resolving two bboxes.
@@ -38,7 +38,7 @@ struct BBoxResolution {
 
 impl LineConnector {
     pub(crate) fn parse_element(
-        element: &mut SvgElement,
+        element: &mut Element,
         elem_map: &impl ElementMap,
         attr_name: &str,
     ) -> Result<ElementParseData> {
@@ -127,7 +127,7 @@ impl LineConnector {
         }
     }
 
-    pub fn from_element(element: &SvgElement, elem_map: &impl ElementMap) -> Result<Self> {
+    pub fn from_element(element: &Element, elem_map: &impl ElementMap) -> Result<Self> {
         let mut element = element.clone();
 
         // Ignore deprecated attributes
@@ -195,7 +195,7 @@ impl LineConnector {
         })
     }
 
-    pub fn render(&self, _ctx: &impl ElementMap) -> Result<SvgElement> {
+    pub fn render(&self, _ctx: &impl ElementMap) -> Result<Element> {
         // Apply any gap to ends of connector line
         let mut points = vec![self.start.origin, self.end.origin];
         if let Some(gap) = &self.gap {
@@ -204,7 +204,7 @@ impl LineConnector {
         let (x1, y1) = points.first().unwrap_or(&self.start.origin);
         let (x2, y2) = points.last().unwrap_or(&self.end.origin);
 
-        Ok(SvgElement::new(
+        Ok(Element::new(
             "line",
             &[
                 ("x1".to_string(), fstr(*x1)),

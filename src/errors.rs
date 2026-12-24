@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::str::Utf8Error;
 use std::string::FromUtf8Error;
 
-use crate::elements::SvgElement;
+use crate::elements::Element;
 use crate::types::{ElRef, OrderIndex};
 
 // type alias for Result for use across the library
@@ -51,7 +51,7 @@ pub enum Error {
     /// Variable is undefined
     Undefined(String),
     /// Multiple errors, keyed by element OrderIndex
-    Multi(HashMap<OrderIndex, (SvgElement, Error)>),
+    Multi(HashMap<OrderIndex, (Element, Error)>),
     /// CLI errors - bad arguments / values etc.
     #[cfg(any(feature = "cli", feature = "server"))]
     Cli(String),

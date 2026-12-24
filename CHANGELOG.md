@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Improved: support for including inner `svg` elements with the input documen.
+  These still rely on the presence or absence of the `xmlns` attribute to
+  indicate whether to process internal elements (i.e. svgdx) or not (i.e.
+  'normal' SVG). The layout / bbox of an inner `svg` element is now always
+  taken from the outer `<svg>` attributes - note this may cause minor changes
+  to document layout.
+
+  - NOTE: internal refactor renames `SvgElement` to `Element` to free up
+    `SvgElement` for representing an actual `<svg>` element.
+
 - Added: initial (experimental!) support for custom `html` elements and
   attributes that expand to a `foreignObject` containing an `xhtml`-namespaced
   `<div>` element. This is only supported in some applications (notably web
   browsers), but is useful for adding wrapped text; the `html` attribute may be
-  used in similar contexts to the `text` and `md` attributes. See the
-  [html.xml](examples/html.xml) example.
+  used in similar contexts to the `text` and `md` attributes, and may be nested
+  within shape elements. See the [html.xml](examples/html.xml) example.
 
 - Added: improved support for `foreignObject` elements, including layout.
   NOTE: these are positioned using `transform` rather than `x`/`y` attrs, as

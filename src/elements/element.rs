@@ -3,10 +3,11 @@ use super::preprocess::preprocess_dpoints;
 use super::{
     ConfigElement, ConnectorType, Container, DefaultsElement, ForElement, ForeignObject,
     GradientElement, GroupElement, HtmlElement, IfElement, LoopElement, ReuseElement, SpecsElement,
-    ThemesElement, VarElement, is_connector, is_container_element, process_text_attr,
+    SvgElement, ThemesElement, VarElement, is_connector, is_container_element, process_text_attr,
 };
 use crate::context::{ContextView, ElementMap, TransformerContext};
 use crate::document::{EventKind, InputList, OutputList, Spacing};
+use crate::elements::html::{TEXT_LAYOUT_ATTRS, TEXT_LAYOUT_CLASSES};
 use crate::errors::{Error, Result};
 use crate::expr::eval_attr;
 use crate::geometry::{BoundingBox, TransformAttr, TransformType};
@@ -17,7 +18,7 @@ use crate::utils::{fstr, parse_float};
 
 use core::fmt::Display;
 
-impl EventGen for SvgElement {
+impl EventGen for Element {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
         context.with_bbox_scope(|context| {
             let ol = context.with_element_scope(self, |context| match self.name() {
@@ -34,6 +35,7 @@ impl EventGen for SvgElement {
                 "for" => ForElement(self).generate_events(context),
                 "foreignObject" => ForeignObject(self).generate_events(context),
                 "html" => HtmlElement(self).generate_events(context),
+                "svg" => SvgElement(self).generate_events(context),
                 "g" | "symbol" => GroupElement(self).generate_events(context),
                 "linearGradient" | "radialGradient" => {
                     GradientElement(self).generate_events(context)
@@ -58,7 +60,7 @@ impl EventGen for SvgElement {
 }
 
 #[derive(Debug, Clone)]
-struct OtherElement<'a>(pub &'a SvgElement);
+struct OtherElement<'a>(pub &'a Element);
 
 impl EventGen for OtherElement<'_> {
     fn generate_events(&self, context: &mut TransformerContext) -> Result<OutputList> {
@@ -81,10 +83,37 @@ impl EventGen for OtherElement<'_> {
             e.set_attr("href", &format!("#{id}"));
         }
 
-        let html = e.take_html_element()?;
+        let attr_html = e.html_from_attr()?;
+        // output from any nested `html` elements, which is to follow this element
+        let (mut inner, nested_html) =
+            context.with_attached_scope(|context| e.inner_event_list(context))?;
+        let has_html = attr_html.is_some() || !nested_html.is_empty();
 
-        let inner = e.inner_event_list(context)?;
-        let mut output = e.render(inner, context)?;
+        // only modify what is output, as later references to `e` need the original
+        let mut output_el = e.clone();
+        if has_html {
+            output_el.remove_attrs(&["html", "html-style"]);
+            if !(output_el.has_attr("text") || output_el.has_attr("md")) {
+                for attr in TEXT_LAYOUT_ATTRS.iter().chain(&["text-style"]) {
+                    output_el.pop_attr(attr);
+                }
+                for class in TEXT_LAYOUT_CLASSES {
+                    output_el.pop_class(class);
+                }
+            }
+        }
+        if !nested_html.is_empty()
+            && inner.iter().all(|events| {
+                events
+                    .iter()
+                    .all(|ev| matches!(ev.event, EventKind::Spacing(_)))
+            })
+        {
+            // nothing else is left, so this becomes an empty element
+            output_el.event_range = None;
+            inner = None;
+        }
+        let mut output = output_el.render(inner, context)?;
 
         if self.0.name == "point" {
             // point elements don't contribute to parent bounding box,
@@ -94,9 +123,12 @@ impl EventGen for OtherElement<'_> {
         }
         context.extend_bbox(bb);
 
-        if let Some((html, content)) = html {
+        if let Some((html, content)) = attr_html {
             output.extend(HtmlElement::render_html(html, Some(&e), Some(content), context)?.iter());
-            // generating the html element repositioned 'current element'
+        }
+        output.extend(nested_html.iter());
+        if has_html {
+            // generating html elements repositioned 'current element'
             context.update_element(&e);
         }
         Ok(output)
@@ -104,7 +136,7 @@ impl EventGen for OtherElement<'_> {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct SvgElement {
+pub struct Element {
     name: String,
     pub library: Option<String>,
     pub original: String,
@@ -122,7 +154,7 @@ pub struct SvgElement {
     pub content_bbox: Option<BoundingBox>,
 }
 
-impl Display for SvgElement {
+impl Display for Element {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "<{}", self.name)?;
         if !self.attrs.is_empty() {
@@ -141,7 +173,7 @@ impl Display for SvgElement {
     }
 }
 
-impl Selectable for SvgElement {
+impl Selectable for Element {
     fn name(&self) -> &str {
         self.name()
     }
@@ -151,14 +183,14 @@ impl Selectable for SvgElement {
     }
 }
 
-impl Stylable for SvgElement {
+impl Stylable for Element {
     fn apply_styles(&mut self, styles: &StyleMap) {
         self.apply_auto_styles(styles);
     }
 }
 
 /// Push Start, Text and End events for an element with text content
-fn push_text_events(events: &mut OutputList, elem: &SvgElement, end_tag: &str) -> Result<()> {
+fn push_text_events(events: &mut OutputList, elem: &Element, end_tag: &str) -> Result<()> {
     let Some(value) = &elem.text_content else {
         return Err(Error::InternalLogic(
             "text element should have content".to_owned(),
@@ -170,7 +202,7 @@ fn push_text_events(events: &mut OutputList, elem: &SvgElement, end_tag: &str) -
     Ok(())
 }
 
-impl SvgElement {
+impl Element {
     pub fn new(name: &str, attrs: &[(String, String)]) -> Self {
         let mut attr_map = AttrMap::new();
         let mut classes = ClassList::new();
@@ -395,7 +427,7 @@ impl SvgElement {
     }
 }
 
-impl SvgElement {
+impl Element {
     pub fn inner_events(&self, context: &TransformerContext) -> Option<InputList> {
         if let Some((start, end)) = self.event_range {
             // empty events will have end == start
@@ -491,7 +523,7 @@ impl SvgElement {
         Ok(output)
     }
 
-    /// Process a given `SvgElement` into a list of `SvgEvent`s
+    /// Process a given `Element` into a list of `SvgEvent`s
     // TODO: would be nice to make this infallible and have any potential errors handled earlier.
     fn element_events(&self, ctx: &mut TransformerContext) -> Result<OutputList> {
         let mut events = OutputList::new();
@@ -568,47 +600,6 @@ impl SvgElement {
         Ok(events)
     }
 
-    /// Remove any `html` attribute, returning an equivalent `html` element
-    /// (with any associated content) to be generated relative to this one.
-    ///
-    /// The `text-*` positioning attributes are shared with any `text` attribute
-    /// (so are only removed here when there is no text to use them); `html-style`
-    /// is the `style` of the generated element.
-    fn take_html_element(&mut self) -> Result<Option<(SvgElement, InputList)>> {
-        let Some(html) = self.pop_attr("html") else {
-            return Ok(None);
-        };
-        let content: InputList = html.parse()?;
-        let mut el = SvgElement::new("html", &[]);
-        el.order_index = self.order_index.clone();
-        el.src_line = self.src_line;
-
-        let shared = self.has_attr("text") || self.has_attr("md");
-        for attr in ["text-loc", "text-dx", "text-dy", "text-dxy", "text-offset"] {
-            let value = if shared {
-                self.get_attr(attr).map(str::to_owned)
-            } else {
-                self.pop_attr(attr)
-            };
-            if let Some(value) = value {
-                el.set_attr(attr, &value);
-            }
-        }
-        for class in ["d-text-inside", "d-text-outside"] {
-            if if shared {
-                self.has_class(class)
-            } else {
-                self.pop_class(class)
-            } {
-                el.add_class(class);
-            }
-        }
-        if let Some(style) = self.pop_attr("html-style") {
-            el.set_style_from(&style);
-        }
-        Ok(Some((el, content)))
-    }
-
     pub fn set_indent(&mut self, indent: usize) {
         self.indent = indent;
     }
@@ -638,7 +629,7 @@ impl SvgElement {
     }
 }
 
-impl SvgElement {
+impl Element {
     pub fn prepare_element(&mut self, ctx: &mut TransformerContext) -> Result<()> {
         self.eval_attributes(ctx)?;
         self.expand_compound_attributes()?;
@@ -809,7 +800,7 @@ mod tests {
 
     #[test]
     fn test_transform_attr() {
-        let mut el = SvgElement::new("rect", &[]);
+        let mut el = Element::new("rect", &[]);
         let bbox = BoundingBox::new(0., 0., 10., 5.);
         assert!(el.transform_attr().unwrap().is_empty());
         assert_eq!(el.transform_attr().unwrap().apply(&bbox).unwrap(), bbox);
@@ -826,7 +817,7 @@ mod tests {
 
     #[test]
     fn test_compose_transforms() {
-        let mut el = SvgElement::new("g", &[]);
+        let mut el = Element::new("g", &[]);
         el.append_transform(TransformType::Scale(2., 2.));
         assert_eq!(el.get_attr("transform"), Some("scale(2)"));
         el.append_transform(TransformType::Translate(1., 1.));

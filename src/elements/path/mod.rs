@@ -13,7 +13,7 @@ mod syntax;
 mod test_path;
 mod types;
 
-use super::SvgElement;
+use super::Element;
 
 pub use convert::points_to_path;
 pub use parser::{get_point_along_path, process_path_data};

@@ -1,14 +1,14 @@
 use super::{EventKind, InputEvent, InputList, RawElement, Spacing};
-use crate::elements::SvgElement;
+use crate::elements::Element;
 use crate::errors::{Error, Result};
 use crate::types::OrderIndex;
 
 #[derive(Debug, Clone)]
 pub enum Tag {
     /// Represents a Start..End block and all events in between
-    Compound(SvgElement, Spacing), // element, leading spacing
+    Compound(Element, Spacing), // element, leading spacing
     /// Represents a single Empty element
-    Leaf(SvgElement, Spacing), // element, leading spacing
+    Leaf(Element, Spacing), // element, leading spacing
     /// Comment tags need the source line and ordering information because they don't
     /// have a backing `SvgElement`, but still participate in same/next-line spacing.
     Comment(OrderIndex, usize, String, Spacing), // comment, line number, leading spacing
@@ -55,7 +55,7 @@ impl Tag {
         }
     }
 
-    pub fn get_element_mut(&mut self) -> Option<&mut SvgElement> {
+    pub fn get_element_mut(&mut self) -> Option<&mut Element> {
         match self {
             Tag::Compound(el, _) => Some(el),
             Tag::Leaf(el, _) => Some(el),
@@ -78,7 +78,7 @@ pub fn tagify_events(events: InputList) -> Result<Vec<Tag>> {
         let ev = &input_ev.event;
         match ev {
             EventKind::Start(_) => {
-                let mut event_element = SvgElement::try_from(input_ev.clone()).map_err(|_| {
+                let mut event_element = Element::try_from(input_ev.clone()).map_err(|_| {
                     Error::Document(format!(
                         "could not extract element at line {}",
                         input_ev.meta.line
@@ -100,7 +100,7 @@ pub fn tagify_events(events: InputList) -> Result<Vec<Tag>> {
                 tags.push(Tag::Compound(event_element, pending_spacing.take()));
             }
             EventKind::Empty(_) => {
-                let mut event_element = SvgElement::try_from(input_ev.clone()).map_err(|_| {
+                let mut event_element = Element::try_from(input_ev.clone()).map_err(|_| {
                     Error::Document(format!(
                         "could not extract element at line {}",
                         input_ev.meta.line
@@ -151,19 +151,19 @@ pub fn tagify_events(events: InputList) -> Result<Vec<Tag>> {
     Ok(tags)
 }
 
-impl From<SvgElement> for RawElement {
-    fn from(value: SvgElement) -> Self {
+impl From<Element> for RawElement {
+    fn from(value: Element) -> Self {
         Self(value.name().to_owned(), value.get_full_attrs().to_vec())
     }
 }
 
-impl TryFrom<InputEvent> for SvgElement {
+impl TryFrom<InputEvent> for Element {
     type Error = Error;
 
     fn try_from(ev: InputEvent) -> Result<Self> {
         match ev.event {
             EventKind::Start(el) | EventKind::Empty(el) => {
-                let mut element = SvgElement::new(&el.0, &el.1);
+                let mut element = Element::new(&el.0, &el.1);
                 element.original = el.to_string();
                 element.set_indent(ev.meta.indent);
                 element.set_src_line(ev.meta.line);

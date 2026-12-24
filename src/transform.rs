@@ -1,7 +1,7 @@
 use crate::context::TransformerContext;
 use crate::document::tag::{Tag, tagify_events};
 use crate::document::{EventKind, EventStyleWrapper, InputList, OutputList, Spacing};
-use crate::elements::{SvgElement, element_pipeline};
+use crate::elements::{Element, element_pipeline};
 use crate::errors::{Error, Result};
 use crate::geometry::{BoundingBox, LocSpec};
 use crate::style::{self, ContextTheme};
@@ -32,7 +32,7 @@ pub trait EventGen {
 /// to be fast in common cases.
 fn is_real_svg(events: &InputList) -> bool {
     for ev in events.iter() {
-        if let Ok(el) = SvgElement::try_from(ev.clone()) {
+        if let Ok(el) = Element::try_from(ev.clone()) {
             // "Real" SVG documents will have an `xmlns` attribute with
             // the value "http://www.w3.org/2000/svg"
             if el.name() == "svg"
@@ -71,7 +71,7 @@ fn process_tags(
     context: &mut TransformerContext,
     idx_output: &mut BTreeMap<OrderIndex, OutputList>,
 ) -> Result<()> {
-    let mut element_errors: HashMap<OrderIndex, (SvgElement, Error)> = HashMap::new();
+    let mut element_errors: HashMap<OrderIndex, (Element, Error)> = HashMap::new();
     let remain = &mut Vec::new();
 
     while !tags.is_empty() && remain.len() != tags.len() {
@@ -123,7 +123,7 @@ fn process_tags(
 }
 
 pub fn handle_errors(
-    element_errors: HashMap<OrderIndex, (SvgElement, Error)>,
+    element_errors: HashMap<OrderIndex, (Element, Error)>,
     context: &TransformerContext,
     idx_output: &mut BTreeMap<OrderIndex, OutputList>,
 ) -> Result<()> {
@@ -161,11 +161,10 @@ pub fn process_events(
     if top_level {
         context.overall_bbox = Default::default();
     }
-    if is_real_svg(&input) {
-        if top_level {
-            // if this is the outermost SVG element, we mark the entire input as a 'real' SVG document
-            context.real_svg = true;
-        }
+    // A nested real SVG is handled as an element (see `SvgElement`)
+    if top_level && is_real_svg(&input) {
+        // the outermost SVG element marks the entire input as a 'real' SVG document
+        context.real_svg = true;
         return Ok(input.into());
     }
     let mut output = OutputList::new();
@@ -209,7 +208,7 @@ impl Transformer {
         self.postprocess(output, bbox, writer)
     }
 
-    fn make_root_svg(&self, first_svg: EventKind, bbox: Option<BoundingBox>) -> Result<SvgElement> {
+    fn make_root_svg(&self, first_svg: EventKind, bbox: Option<BoundingBox>) -> Result<Element> {
         let mut new_svg_attrs = AttrMap::new();
         let mut orig_svg_attrs: HashMap<String, String> = HashMap::new();
         let mut orig_svg_class = None;
@@ -219,7 +218,7 @@ impl Transformer {
                 new_svg_attrs.insert(k, v);
             }
 
-            let el = SvgElement::new(orig_svg.name(), &new_svg_attrs.to_vec());
+            let el = Element::new(orig_svg.name(), &new_svg_attrs.to_vec());
             orig_svg_attrs = orig_svg.get_attrs().iter().cloned().collect();
             orig_svg_class = Some(el.get_classes());
             orig_svg_style = Some(el.get_styles().clone());
@@ -287,10 +286,10 @@ impl Transformer {
             }
         }
 
-        Ok(SvgElement::new("svg", &new_svg_attrs.to_vec()))
+        Ok(Element::new("svg", &new_svg_attrs.to_vec()))
     }
 
-    fn root_background_rect(&self, root_svg: &SvgElement) -> Option<SvgElement> {
+    fn root_background_rect(&self, root_svg: &Element) -> Option<Element> {
         let background = ContextTheme::from_context(&self.context)
             .background()
             .to_string();
@@ -306,7 +305,7 @@ impl Transformer {
 
         // Create a background rectangle covering the entire viewBox
         // with inline style attribute to override any CSS
-        Some(SvgElement::new(
+        Some(Element::new(
             "rect",
             &[
                 ("x".to_string(), x.to_string()),
@@ -342,7 +341,7 @@ impl Transformer {
                     .iter()
                     .filter_map(|output_ev| match &output_ev.event {
                         EventKind::Start(e) | EventKind::Empty(e) => {
-                            let e = SvgElement::new(e.name(), e.get_attrs());
+                            let e = Element::new(e.name(), e.get_attrs());
                             Some(e)
                         }
                         _ => None,
@@ -359,7 +358,7 @@ impl Transformer {
         if !auto_defs.is_empty() {
             let mut defs_events = OutputList::new();
             defs_events.push(Spacing::LineBreak);
-            defs_events.push(EventKind::Start(SvgElement::new("defs", &[]).into()));
+            defs_events.push(EventKind::Start(Element::new("defs", &[]).into()));
             if self.context.config.debug {
                 defs_events.push(Spacing::LineBreak);
                 defs_events.push(EventKind::Comment(
@@ -400,7 +399,7 @@ impl Transformer {
         if !auto_styles.is_empty() {
             let mut style_events = OutputList::new();
             style_events.push(Spacing::LineBreak);
-            style_events.push(EventKind::Start(SvgElement::new("style", &[]).into()));
+            style_events.push(EventKind::Start(Element::new("style", &[]).into()));
             if self.context.config.debug {
                 style_events.push(Spacing::LineBreak);
                 style_events.push(EventKind::Comment(
@@ -446,7 +445,7 @@ impl Transformer {
             let background_rect = self.root_background_rect(&root_svg);
             output_events.push(EventKind::Start(root_svg.into()));
             output_events.push(EventKind::Empty(
-                SvgElement::new(BACKGROUND_SENTINEL, &[]).into(),
+                Element::new(BACKGROUND_SENTINEL, &[]).into(),
             ));
             if let Some(background_rect) = background_rect {
                 background_events.push(EventKind::Spacing(Spacing::LineBreak));
@@ -469,9 +468,7 @@ impl Transformer {
             ])
         }
 
-        output_events.push(EventKind::Empty(
-            SvgElement::new(STYLE_SENTINEL, &[]).into(),
-        ));
+        output_events.push(EventKind::Empty(Element::new(STYLE_SENTINEL, &[]).into()));
         output_events.extend(events);
 
         // Default behaviour: include auto defs/styles iff we have an SVG element,
@@ -605,7 +602,7 @@ mod tests {
         context.overall_bbox.extend(original);
         let input: InputList = r#"<rect xy="10" wh="20"/>"#.parse().unwrap();
         context.set_events(input.events.clone());
-        let parent = SvgElement::new("g", &[]);
+        let parent = Element::new("g", &[]);
 
         context
             .with_element_scope(&parent, |context| {
@@ -631,7 +628,7 @@ mod tests {
         let mut context = TransformerContext::default();
         let original = BoundingBox::new(100., 100., 110., 110.);
         context.overall_bbox.extend(original);
-        let parent = SvgElement::new("g", &[]);
+        let parent = Element::new("g", &[]);
         let input: InputList = r#"<rect xy="10" wh="20"/><rect wh="bad"/>"#.parse().unwrap();
         context.set_events(input.events.clone());
         context

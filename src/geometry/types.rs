@@ -175,7 +175,7 @@ pub enum LocSpec {
     LeftEdge(Length),
 }
 
-/// `ElementLoc` defines a location on (or relative to) an `SvgElement`
+/// `ElementLoc` defines a location on (or relative to) an `Element`
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ElementLoc {
     LocSpec(LocSpec),

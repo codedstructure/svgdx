@@ -3,7 +3,7 @@ use crate::constants::{
     LAYOUT_UNION_START, LOCSPEC_SEP, RELPOS_SEP, SCALARSPEC_SEP,
 };
 use crate::context::ElementMap;
-use crate::elements::SvgElement;
+use crate::elements::Element;
 use crate::errors::{Error, Result};
 use crate::geometry::{BoundingBox, ElementLoc, Length};
 use std::fmt::{self, Display};
@@ -169,10 +169,7 @@ pub enum LayoutRef {
     Union(Vec<ElRef>),
 }
 
-fn lookup_element<'a>(
-    ctx: &'a (impl ElementMap + ?Sized),
-    elref: &ElRef,
-) -> Result<&'a SvgElement> {
+fn lookup_element<'a>(ctx: &'a (impl ElementMap + ?Sized), elref: &ElRef) -> Result<&'a Element> {
     ctx.get_element(elref)
         .ok_or_else(|| Error::Reference(elref.clone()))
 }

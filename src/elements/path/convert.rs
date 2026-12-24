@@ -1,9 +1,9 @@
-use super::SvgElement;
+use super::Element;
 use crate::errors::{Error, Result};
 use crate::geometry::point_distance;
 use crate::utils::{attr_split, fstr, parse_float};
 
-pub fn points_to_path(element: &SvgElement) -> Result<SvgElement> {
+pub fn points_to_path(element: &Element) -> Result<Element> {
     let (mut points, max_radius) = if let (Some(r), Some(p)) = (
         element.get_attr("corner-radius"),
         element.get_attr("points"),
@@ -52,7 +52,7 @@ pub fn points_to_path(element: &SvgElement) -> Result<SvgElement> {
     }
 
     // create new element and copy attrs and replace points with path attr
-    let mut new_element = SvgElement::new("path", &[]);
+    let mut new_element = Element::new("path", &[]);
     new_element = new_element.with_attrs_from(element);
 
     new_element.pop_attr("points");
@@ -357,7 +357,7 @@ mod tests {
 
     #[test]
     fn test_element_points_to_path() {
-        let el = SvgElement::new(
+        let el = Element::new(
             "polyline",
             &[
                 ("points".into(), "0,0,5,0,5,5".into()),
@@ -367,7 +367,7 @@ mod tests {
         let path = points_to_path(&el).unwrap();
         assert_eq!(path.get_attr("d").unwrap(), "M 0 0 L 5 0 L 5 5".to_string(),);
 
-        let el = SvgElement::new(
+        let el = Element::new(
             "polyline",
             &[
                 ("points".into(), "0,0,5,0,5,5".into()),
